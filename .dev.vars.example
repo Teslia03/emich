@@ -1,0 +1,7 @@
+# Скопіюйте у .dev.vars для запуску на своєму комп'ютері. На Cloudflare ці значення задаються в налаштуваннях проєкту.
+PRODUCTS_CSV_URL=
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_CHAT_ID=
+MONO_TOKEN=
+NP_API_KEY=
+PREPAYMENT_UAH=200

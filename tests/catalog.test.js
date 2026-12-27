@@ -1,0 +1,86 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { buildProducts, parseCSV, resolveImage, CATEGORIES, compareSizes } from "../public/assets/js/catalog-core.js";
+import { sheetCsvUrl } from "../lib/products.js";
+import { normalizePhone, newOrderId } from "../lib/util.js";
+import { derToRaw, verifyWebhook } from "../lib/mono.js";
+
+const demo = readFileSync(new URL("../public/data/products.csv", import.meta.url), "utf8");
+
+test("demo table builds products grouped by article", () => {
+  const ps = buildProducts(demo, CATEGORIES);
+  assert.equal(ps.length, 11);
+  const leg = ps.find((p) => p.article === "ALO-001");
+  assert.deepEqual(leg.sizes, ["XS", "S", "M"]);
+  assert.equal(leg.price, 4200);
+  assert.equal(leg.category, "clothing");
+  assert.equal(leg.variants.find((v) => v.size === "M").availability, "preorder");
+  assert.equal(leg.variants.find((v) => v.size === "M").leadDays, 10);
+  assert.ok(leg.inStock && leg.isNew);
+  const top = ps.find((p) => p.article === "ALO-002");
+  assert.equal(top.oldPrice, 3100);
+  assert.ok(top.sale);
+  const suit = ps.find((p) => p.article === "SKIMS-002");
+  assert.ok(suit.preorder && !suit.inStock);
+  assert.equal(ps.find((p) => p.article === "CSB-002").category, "shoes");
+});
+
+test("header row may be below an empty row; hidden and priceless rows are skipped", () => {
+  const csv = `,,\nАртикул,Назва,Бренд,Категорія,Розмір,Кількість,Ціна,Показувати\nA1,"Топ, білий",Alo,одяг,s,0,1000,\nA1,,,,m,2,,\nA2,Схований,Alo,одяг,s,1,900,ні\nA3,Без ціни,Alo,одяг,s,1,,\n`;
+  const ps = buildProducts(csv, CATEGORIES);
+  assert.equal(ps.length, 1);
+  assert.equal(ps[0].name.uk, "Топ, білий");
+  assert.equal(ps[0].variants.find((v) => v.size === "s").availability, "out");
+  assert.equal(ps[0].variants.find((v) => v.size === "m").price, 1000);
+});
+
+test("csv parser handles quotes and newlines", () => {
+  assert.deepEqual(parseCSV('a,"b ""q""",c\r\n1,"x\ny",3'), [["a", 'b "q"', "c"], ["1", "x\ny", "3"]]);
+});
+
+test("images: file names, urls and drive links", () => {
+  assert.equal(resolveImage("a.jpg"), "/images/products/a.jpg");
+  assert.equal(resolveImage("https://x.com/a.jpg"), "https://x.com/a.jpg");
+  assert.equal(resolveImage("https://drive.google.com/file/d/1AbCdEfGhIjKlMn/view?usp=sharing"), "https://drive.google.com/thumbnail?id=1AbCdEfGhIjKlMn&sz=w1600");
+});
+
+test("sizes sort naturally", () => {
+  assert.deepEqual(["M", "xs", "S", "XXS", "L"].sort(compareSizes), ["XXS", "xs", "S", "M", "L"]);
+  assert.deepEqual(["39", "38", "40"].sort(compareSizes), ["38", "39", "40"]);
+});
+
+test("sheet links become csv links", () => {
+  assert.equal(
+    sheetCsvUrl("https://docs.google.com/spreadsheets/d/ABC123/edit#gid=42"),
+    "https://docs.google.com/spreadsheets/d/ABC123/export?format=csv&gid=42",
+  );
+  const pub = "https://docs.google.com/spreadsheets/d/e/2PACX-x/pub?gid=0&single=true&output=csv";
+  assert.equal(sheetCsvUrl(pub), pub);
+});
+
+test("phones normalize to +380", () => {
+  assert.equal(normalizePhone("067 123 45 67"), "+380671234567");
+  assert.equal(normalizePhone("+38 (067) 123-45-67"), "+380671234567");
+  assert.equal(normalizePhone("12345"), null);
+  assert.match(newOrderId(), /^EM\d{6}-[0-9A-Z]{4}$/);
+});
+
+test("mono webhook signature (DER) verifies", async () => {
+  const kp = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+  const body = '{"invoiceId":"x","status":"success"}';
+  const raw = new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, kp.privateKey, new TextEncoder().encode(body)));
+  // raw -> DER
+  const int = (b) => {
+    let v = Array.from(b);
+    while (v.length > 1 && v[0] === 0) v.shift();
+    if (v[0] & 0x80) v.unshift(0);
+    return [0x02, v.length, ...v];
+  };
+  const seq = [...int(raw.slice(0, 32)), ...int(raw.slice(32))];
+  const der = new Uint8Array([0x30, seq.length, ...seq]);
+  assert.deepEqual(derToRaw(der), raw);
+  const sign = btoa(String.fromCharCode(...der));
+  assert.equal(await verifyWebhook({}, body, sign, kp.publicKey), true);
+  assert.equal(await verifyWebhook({}, body + " ", sign, kp.publicKey), false);
+});

@@ -1,0 +1,98 @@
+import { CONFIG, t, tr, esc, $, $all, loadProducts, cardHtml, priceHtml, categoryName, addToCart, openCart, getCart, maxQty, PLACEHOLDER } from "../app.js";
+
+const id = new URLSearchParams(location.search).get("id");
+const products = await loadProducts();
+const p = products.find((x) => x.id === id);
+
+if (!p) {
+  $("#product").innerHTML = `<div class="text-page" style="padding:48px 0"><h1 style="font-weight:400">${esc(t("product.notFound"))}</h1><p><a class="link-under" href="/catalog">${esc(t("nav.catalog"))}</a></p></div>`;
+} else {
+  render();
+}
+
+function stockNote(v) {
+  if (!v) return { cls: "", text: "" };
+  if (v.availability === "in_stock") return { cls: "is-ok", text: t("product.inStock") };
+  if (v.availability === "preorder") return { cls: "is-pre", text: v.leadDays ? t("product.preorderDays", { d: v.leadDays }) : t("product.preorder") };
+  return { cls: "is-out", text: t("product.outOfStock") };
+}
+
+function render() {
+  const name = tr(p.name);
+  document.title = `${p.brand} ${name} | ${CONFIG.storeName}`;
+  $('meta[name="description"]')?.setAttribute("content", `${p.brand} ${name}. ${tr(p.description) || ""}`.trim().slice(0, 160));
+  $("#crumbs").innerHTML = `<a href="/">Emich</a> / <a href="/catalog?category=${esc(p.category)}">${esc(categoryName(p.category))}</a> / <a href="/catalog?brand=${esc(p.brandSlug)}">${esc(p.brand)}</a>`;
+
+  const images = p.images.length ? p.images : [PLACEHOLDER];
+  const single = p.variants.length === 1;
+  let selected = single && p.variants[0].availability !== "out" ? p.variants[0] : null;
+
+  $("#product").innerHTML = `<div class="product">
+    <div class="gallery">${images.map((src, i) => `<img src="${esc(src)}" alt="${esc(name)} ${i + 1}" ${i > 1 ? 'loading="lazy"' : ""} onerror="this.src='${PLACEHOLDER}'">`).join("")}</div>
+    <div class="product__info">
+      <div class="product__brand"><a href="/catalog?brand=${esc(p.brandSlug)}">${esc(p.brand)}</a></div>
+      <h1 class="product__name">${esc(name)}</h1>
+      <div id="price">${priceHtml(p, selected)}</div>
+      ${tr(p.color) ? `<div class="note">${esc(t("product.color"))}: ${esc(tr(p.color))}</div>` : ""}
+      <div class="product__label"><span>${esc(t("product.size"))}</span></div>
+      <div class="sizes" role="radiogroup" aria-label="${esc(t("product.size"))}">
+        ${p.variants
+          .map(
+            (v) => `<button type="button" role="radio" aria-checked="${selected === v}" class="size-btn ${v.availability === "out" ? "is-out" : ""} ${v.availability === "preorder" ? "is-pre" : ""} ${selected === v ? "is-active" : ""}"
+              data-size="${esc(v.size)}" ${v.availability === "out" ? "disabled" : ""} title="${esc(stockNote(v).text)}">${esc(v.size)}</button>`,
+          )
+          .join("")}
+      </div>
+      <div class="stock-note" id="stock-note"></div>
+      <button class="btn btn--block" type="button" id="add" ${p.available ? "" : "disabled"}>${esc(p.available ? t("product.addToCart") : t("product.outOfStock"))}</button>
+      <div class="details">
+        ${tr(p.description) ? `<details open><summary>${esc(t("product.description"))}</summary><p>${esc(tr(p.description))}</p></details>` : ""}
+        <details><summary>${esc(t("product.delivery"))}</summary><p>${esc(t("product.deliveryText"))} <a class="link-under" href="/delivery">${esc(t("footer.delivery"))}</a></p></details>
+      </div>
+    </div>
+  </div>`;
+
+  const note = $("#stock-note");
+  const showNote = () => {
+    const n = stockNote(selected);
+    note.className = "stock-note " + n.cls;
+    note.textContent = n.text;
+    $("#price").innerHTML = priceHtml(p, selected);
+  };
+  showNote();
+
+  $all(".size-btn").forEach((b) =>
+    b.addEventListener("click", () => {
+      selected = p.variants.find((v) => v.size === b.dataset.size);
+      $all(".size-btn").forEach((x) => {
+        x.classList.toggle("is-active", x === b);
+        x.setAttribute("aria-checked", x === b);
+      });
+      showNote();
+    }),
+  );
+
+  $("#add").addEventListener("click", () => {
+    if (!selected) {
+      note.className = "stock-note is-out";
+      note.textContent = t("product.chooseSize");
+      return;
+    }
+    const inCart = getCart().find((l) => l.id === p.id && l.size === selected.size);
+    if (inCart && inCart.qty >= maxQty(selected)) {
+      openCart();
+      return;
+    }
+    addToCart(p.id, selected.size, 1);
+    openCart();
+  });
+
+  // Схожі товари: та сама категорія, спочатку того ж бренду
+  const related = products
+    .filter((x) => x.id !== p.id && x.category === p.category && x.available)
+    .sort((a, b) => (b.brandSlug === p.brandSlug) - (a.brandSlug === p.brandSlug))
+    .slice(0, 4);
+  if (related.length) {
+    $("#related").innerHTML = `<div class="section__head"><h2 class="section__title">${esc(t("product.related"))}</h2></div><div class="grid">${related.map(cardHtml).join("")}</div>`;
+  }
+}

@@ -1,0 +1,292 @@
+// Спільна логіка каталогу: читає таблицю товарів (CSV) і збирає з неї картки товарів.
+// Використовується і на сайті, і на сервері (functions/), тому без залежностей.
+
+// Категорії каталогу. Значення зі стовпця «Категорія» таблиці зіставляються з aliases.
+export const CATEGORIES = [
+  { id: "clothing", uk: "Одяг", ru: "Одежда", aliases: ["одяг", "одежда", "clothing"] },
+  { id: "shoes", uk: "Взуття", ru: "Обувь", aliases: ["взуття", "обувь", "shoes"] },
+  { id: "accessories", uk: "Аксесуари", ru: "Аксессуары", aliases: ["аксесуари", "аксессуары", "accessories"] },
+];
+
+// Назви стовпців таблиці. Можна писати українською, російською або англійською.
+const COLUMN_ALIASES = {
+  article: ["артикул", "article", "sku", "код"],
+  name: ["назва", "название", "name", "товар"],
+  name_ru: ["назва ru", "назва рус", "название ru", "name ru", "name_ru"],
+  brand: ["бренд", "brand"],
+  category: ["категорія", "категория", "category"],
+  type: ["тип", "вид", "type"],
+  color: ["колір", "цвет", "color"],
+  color_ru: ["колір ru", "цвет ru", "color ru", "color_ru"],
+  size: ["розмір", "размер", "size", "siza"],
+  qty: ["кількість", "количество", "qty", "к-сть", "кол-во"],
+  price: ["ціна", "цена", "price", "ціна грн", "цена грн"],
+  old_price: ["стара ціна", "старая цена", "old price", "old_price", "ціна до знижки"],
+  availability: ["наявність", "наличие", "availability", "статус"],
+  lead_days: ["термін", "срок", "термін днів", "срок дней", "lead days", "lead_days", "днів"],
+  images: ["фото", "photo", "images", "зображення", "картинки"],
+  description: ["опис", "описание", "description"],
+  description_ru: ["опис ru", "описание ru", "description ru", "description_ru"],
+  is_new: ["новинка", "new", "is_new"],
+  visible: ["показувати", "показывать", "visible", "на сайті", "на сайте"],
+};
+
+export function parseCSV(text) {
+  const rows = [];
+  let row = [];
+  let field = "";
+  let inQuotes = false;
+  const s = String(text || "").replace(/^\uFEFF/, "");
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (inQuotes) {
+      if (c === '"') {
+        if (s[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += c;
+      }
+    } else if (c === '"') {
+      inQuotes = true;
+    } else if (c === ",") {
+      row.push(field);
+      field = "";
+    } else if (c === "\n" || c === "\r") {
+      if (c === "\r" && s[i + 1] === "\n") i++;
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = "";
+    } else {
+      field += c;
+    }
+  }
+  if (field !== "" || row.length) {
+    row.push(field);
+    rows.push(row);
+  }
+  return rows.filter((r) => r.some((v) => String(v).trim() !== ""));
+}
+
+function normHeader(h) {
+  return String(h || "")
+    .toLowerCase()
+    .replace(/[₴$()*:]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function mapHeaders(headerRow) {
+  const map = {};
+  headerRow.forEach((h, idx) => {
+    const n = normHeader(h);
+    for (const [key, aliases] of Object.entries(COLUMN_ALIASES)) {
+      if (map[key] !== undefined) continue;
+      if (aliases.includes(n)) map[key] = idx;
+    }
+  });
+  return map;
+}
+
+export function parseNumber(v) {
+  if (v === undefined || v === null) return null;
+  const s = String(v).replace(/\s/g, "").replace(/[^\d.,-]/g, "").replace(",", ".");
+  if (s === "" || s === "-") return null;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+}
+
+function isYes(v) {
+  return /^(так|да|yes|y|1|\+|true|✓|✔)$/i.test(String(v || "").trim());
+}
+
+function isNo(v) {
+  return /^(ні|нет|no|n|0|-|false)$/i.test(String(v || "").trim());
+}
+
+export function slugify(s) {
+  const map = {
+    а: "a", б: "b", в: "v", г: "h", ґ: "g", д: "d", е: "e", є: "ye", ж: "zh", з: "z", и: "y", і: "i", ї: "yi", й: "y",
+    к: "k", л: "l", м: "m", н: "n", о: "o", п: "p", р: "r", с: "s", т: "t", у: "u", ф: "f", х: "kh", ц: "ts", ч: "ch",
+    ш: "sh", щ: "shch", ь: "", ю: "yu", я: "ya", ы: "y", э: "e", ё: "yo", ъ: "",
+  };
+  return String(s || "")
+    .toLowerCase()
+    .split("")
+    .map((c) => (map[c] !== undefined ? map[c] : c))
+    .join("")
+    .replace(/&/g, "and")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+// Посилання на фото: повна адреса, шлях на сайті або назва файлу з папки images/products.
+// Посилання Google Drive на файл, відкритий для всіх, перетворюються на пряме зображення.
+export function resolveImage(v) {
+  const s = String(v || "").trim();
+  if (!s) return null;
+  const drive = s.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]{10,})/);
+  if (drive) return `https://drive.google.com/thumbnail?id=${drive[1]}&sz=w1600`;
+  if (/^https?:\/\//i.test(s) || s.startsWith("/")) return s;
+  return "/images/products/" + s.replace(/^\.?\/*/, "");
+}
+
+function splitImages(v) {
+  return String(v || "")
+    .split(/[\s,;]+/)
+    .map(resolveImage)
+    .filter(Boolean);
+}
+
+export function matchCategory(value, categories) {
+  const v = String(value || "").trim().toLowerCase();
+  if (!v) return null;
+  for (const c of categories || []) {
+    if (c.id === v || (c.aliases || []).includes(v) || String(c.uk || "").toLowerCase() === v || String(c.ru || "").toLowerCase() === v) {
+      return c.id;
+    }
+  }
+  return slugify(v);
+}
+
+function variantAvailability(qty, availabilityText) {
+  const a = String(availabilityText || "").toLowerCase();
+  if (/нема|нет в|продан|sold/.test(a)) return "out";
+  if (qty !== null && qty > 0) return "in_stock";
+  if (/замов|заказ|preorder|order/.test(a)) return "preorder";
+  if (qty === null && /наявн|налич|stock|є|есть/.test(a)) return "in_stock";
+  if (qty === null && a === "") return "in_stock";
+  return "out";
+}
+
+const SIZE_ORDER = ["xxxs", "xxs", "xs", "xs/s", "s", "s/m", "m", "m/l", "l", "l/xl", "xl", "xxl", "2xl", "xxxl", "3xl", "one size", "os"];
+
+export function sizeSortKey(size) {
+  const s = String(size || "").toLowerCase().trim();
+  const idx = SIZE_ORDER.indexOf(s);
+  if (idx >= 0) return [0, idx, s];
+  const n = parseFloat(s);
+  if (Number.isFinite(n)) return [1, n, s];
+  return [2, 0, s];
+}
+
+export function compareSizes(a, b) {
+  const ka = sizeSortKey(a);
+  const kb = sizeSortKey(b);
+  for (let i = 0; i < 3; i++) {
+    if (ka[i] < kb[i]) return -1;
+    if (ka[i] > kb[i]) return 1;
+  }
+  return 0;
+}
+
+// Збирає товари з рядків таблиці. Один рядок = один розмір; рядки з однаковим артикулом стають одним товаром.
+export function buildProducts(csvText, categories) {
+  const rows = parseCSV(csvText);
+  if (!rows.length) return [];
+  // Шукаємо рядок із заголовками серед перших 10 (у таблиці над ним може бути порожній рядок або примітка).
+  let headerIdx = 0;
+  let map = {};
+  for (let i = 0; i < Math.min(rows.length, 10); i++) {
+    const m = mapHeaders(rows[i]);
+    if (m.article !== undefined || m.name !== undefined) {
+      headerIdx = i;
+      map = m;
+      break;
+    }
+  }
+  const get = (r, key) => (map[key] === undefined ? "" : String(r[map[key]] ?? "").trim());
+
+  const byArticle = new Map();
+  let order = 0;
+  for (const r of rows.slice(headerIdx + 1)) {
+    const name = get(r, "name");
+    const article = get(r, "article") || name;
+    if (!article || !name && !byArticle.has(article)) continue;
+    const visible = get(r, "visible");
+    let p = byArticle.get(article);
+    if (!p) {
+      p = {
+        id: slugify(article),
+        article,
+        name: { uk: name, ru: get(r, "name_ru") || name },
+        brand: get(r, "brand"),
+        brandSlug: slugify(get(r, "brand")),
+        category: matchCategory(get(r, "category"), categories),
+        type: get(r, "type"),
+        typeSlug: slugify(get(r, "type")),
+        color: { uk: get(r, "color"), ru: get(r, "color_ru") || get(r, "color") },
+        images: [],
+        description: { uk: get(r, "description"), ru: get(r, "description_ru") || get(r, "description") },
+        isNew: false,
+        hidden: false,
+        order: order++,
+        variants: [],
+      };
+      byArticle.set(article, p);
+    }
+    if (visible && isNo(visible)) p.hidden = true;
+    if (isYes(get(r, "is_new"))) p.isNew = true;
+    for (const img of splitImages(get(r, "images"))) if (!p.images.includes(img)) p.images.push(img);
+    if (!p.description.uk && get(r, "description")) p.description = { uk: get(r, "description"), ru: get(r, "description_ru") || get(r, "description") };
+
+    const price = parseNumber(get(r, "price"));
+    const oldPrice = parseNumber(get(r, "old_price"));
+    const qtyRaw = get(r, "qty");
+    const qty = qtyRaw === "" ? null : parseNumber(qtyRaw);
+    const leadDays = parseNumber(get(r, "lead_days"));
+    const size = get(r, "size") || "One size";
+    const existing = p.variants.find((v) => v.size.toLowerCase() === size.toLowerCase());
+    if (existing) {
+      // Повторний рядок з тим самим розміром: додаємо кількість (наприклад, той самий товар від постачальника).
+      if (qty !== null) existing.qty = (existing.qty || 0) + qty;
+      if (existing.price === null) existing.price = price;
+      existing.availability = variantAvailability(existing.qty, get(r, "availability"));
+      if (existing.availability !== "in_stock" && leadDays !== null) existing.leadDays = leadDays;
+      continue;
+    }
+    p.variants.push({
+      size,
+      qty,
+      price,
+      oldPrice: oldPrice && price && oldPrice > price ? oldPrice : null,
+      availability: variantAvailability(qty, get(r, "availability")),
+      leadDays,
+    });
+  }
+
+  const products = [];
+  for (const p of byArticle.values()) {
+    if (p.hidden) continue;
+    // Ціна товару: якщо в рядку розміру ціни немає, беремо першу відому.
+    const basePrice = p.variants.map((v) => v.price).find((x) => x !== null && x > 0) ?? null;
+    if (basePrice === null) continue; // без ціни товар не показуємо
+    const baseOld = p.variants.map((v) => v.oldPrice).find((x) => x) ?? null;
+    for (const v of p.variants) {
+      if (v.price === null || v.price <= 0) v.price = basePrice;
+      if (!v.oldPrice && baseOld && baseOld > v.price) v.oldPrice = baseOld;
+    }
+    p.variants.sort((a, b) => compareSizes(a.size, b.size));
+    const prices = p.variants.map((v) => v.price);
+    p.price = Math.min(...prices);
+    p.priceMax = Math.max(...prices);
+    const cheapest = p.variants.find((v) => v.price === p.price);
+    p.oldPrice = cheapest && cheapest.oldPrice ? cheapest.oldPrice : null;
+    p.sale = !!p.oldPrice;
+    p.inStock = p.variants.some((v) => v.availability === "in_stock");
+    p.preorder = !p.inStock && p.variants.some((v) => v.availability === "preorder");
+    p.available = p.inStock || p.preorder;
+    p.sizes = p.variants.map((v) => v.size);
+    delete p.hidden;
+    products.push(p);
+  }
+  return products;
+}
+
+export function findVariant(product, size) {
+  return product.variants.find((v) => v.size.toLowerCase() === String(size || "").toLowerCase()) || null;
+}
