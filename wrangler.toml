@@ -1,18 +1,6 @@
-# Налаштування для Cloudflare Workers (кнопка Deploy з командою "npx wrangler deploy").
-# Сторінки сайту лежать у папці public, функції (замовлення, оплата, Нова пошта) у src/worker.js.
+# Налаштування для Cloudflare Pages (Build output directory: public, Build command: порожньо).
+# Функції (замовлення, оплата, Нова пошта) лежать у папці functions.
 # Ключі (Telegram, monobank, Нова пошта, таблиця) сюди НЕ пишемо: вони задаються в налаштуваннях Cloudflare.
 name = "emich"
-main = "src/worker.js"
 compatibility_date = "2025-01-01"
-workers_dev = true
-preview_urls = true
-
-[assets]
-directory = "./public"
-binding = "ASSETS"
-html_handling = "auto-trailing-slash"
-not_found_handling = "404-page"
-run_worker_first = ["/api/*"]
-
-[observability]
-enabled = true
+pages_build_output_dir = "public"
