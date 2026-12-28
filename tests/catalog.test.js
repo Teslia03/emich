@@ -127,3 +127,28 @@ test("stock sheet: section heading rows are skipped quietly", async () => {
   assert.deepEqual(r.report.noPrice, []);
   assert.equal(r.rows[0][9], 3800);
 });
+
+test("stock sheet: the same item from Emich and a supplier becomes one card with stock summed", () => {
+  const csv = [
+    "Бренд,Назва,Розмір,Кількість,Ціна,Позначка,Джерело",
+    "Alo,Airlift High-Waist 7/8 Line Up Legging Black,xs,1,8600,,Emich",
+    "Alo,Airlift High-Waist 7/8 Line Up Legging Black,m,1,8600,,Emich",
+    "Alo,airlift  high-waist 7/8 line up legging - black,XS,2,8800,,Постачальник",
+    "Alo,airlift  high-waist 7/8 line up legging - black,S,2,8800,,Постачальник",
+    "Alo,airlift  high-waist 7/8 line up legging - black,M,1,8800,,Постачальник",
+    "Adanola,Ultimate Tank - Oat,s,1,2500,,Постачальник",
+  ].join("\n");
+  const out = {};
+  const ps = buildProducts(csv, CATEGORIES, out);
+  assert.equal(ps.length, 2);
+  const leg = ps.find((p) => p.brand === "Alo");
+  const qty = Object.fromEntries(leg.variants.map((v) => [v.size, v.qty]));
+  assert.deepEqual(qty, { XS: 3, S: 2, M: 2 });
+  // Ціна з Emich має перевагу, і розмір, що є лише в постачальника, теж іде за ціною Emich.
+  assert.equal(leg.variants.find((v) => v.size === "XS").price, 8600);
+  assert.equal(leg.variants.find((v) => v.size === "M").price, 8600);
+  assert.equal(leg.variants.find((v) => v.size === "S").price, 8600);
+  assert.deepEqual(out.report.merged, ["Alo Airlift High-Waist 7/8 Line Up Legging Black"]);
+  assert.equal(out.report.priceConflicts.length, 1);
+  assert.deepEqual(out.report.supplierOnly, ["Adanola Ultimate Tank Oat"]);
+});

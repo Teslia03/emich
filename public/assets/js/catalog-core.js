@@ -187,7 +187,7 @@ export function compareSizes(a, b) {
 }
 
 // Збирає товари з рядків таблиці. Один рядок = один розмір; рядки з однаковим артикулом стають одним товаром.
-export function buildProducts(csvText, categories) {
+export function buildProducts(csvText, categories, out) {
   const rows = parseCSV(csvText);
   if (!rows.length) return [];
   // Шукаємо рядок із заголовками серед перших 10 (у таблиці над ним може бути порожній рядок або примітка).
@@ -207,11 +207,14 @@ export function buildProducts(csvText, categories) {
   // спершу збираємо з неї картки, як це робить скрипт імпорту.
   if (map.article === undefined && map.model === undefined && map.category === undefined && map.brand !== undefined && map.size !== undefined) {
     const markIdx = rows[headerIdx].findIndex((h) => normHeader(h) === "позначка");
+    const srcIdx = rows[headerIdx].findIndex((h) => normHeader(h) === "джерело");
     const items = rows.slice(headerIdx + 1).map((r) => ({
       brand: get(r, "brand"), name: get(r, "name"), size: get(r, "size"), qty: get(r, "qty"), price: get(r, "price"),
       mark: markIdx < 0 ? "" : String(r[markIdx] ?? "").trim(),
+      source: srcIdx < 0 ? "" : String(r[srcIdx] ?? "").trim(),
     }));
-    const { header, rows: catalogRows } = stockToCatalog(items);
+    const { header, rows: catalogRows, report } = stockToCatalog(items);
+    if (out) out.report = report;
     return buildProducts(toCsv(header, catalogRows), categories);
   }
 

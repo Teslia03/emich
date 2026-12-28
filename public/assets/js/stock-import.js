@@ -123,10 +123,17 @@ const num = (v) => {
   return s === "" || Number.isNaN(Number(s)) ? null : Number(s);
 };
 
-// items: [{ brand, name, size, qty, price, mark }]. Повертає рядки таблиці сайту і звіт про пропущене.
+// Однакова річ з різних таблиць (Emich і «Постачальники») стає однією карткою: порівнюємо бренд,
+// назву й колір без регістру, пробілів і розділових знаків.
+const matchKey = (brand, model, color) => `${brand}|${model} ${color}`.toLowerCase().replace(/[^\p{L}\p{N}|]+/gu, "");
+const isSupplier = (src) => /постач|постав|supplier/i.test(String(src || ""));
+
+// items: [{ brand, name, size, qty, price, mark, source }]. source: «Emich» або «Постачальник».
+// Кількість одного розміру з обох таблиць складається; ціна береться з Emich, а якщо там її немає, від постачальника.
+// Повертає рядки таблиці сайту і звіт: пропущене, об'єднане, розбіжності цін.
 export function stockToCatalog(items) {
   const groups = new Map();
-  const report = { noPrice: [], qtyNoPrice: [], marks: [], unknownType: [] };
+  const report = { noPrice: [], qtyNoPrice: [], marks: [], unknownType: [], merged: [], priceConflicts: [], supplierOnly: [] };
   for (const it of items) {
     const rawName = String(it.name || "").trim();
     const brandIn = String(it.brand || "").trim();
@@ -135,18 +142,32 @@ export function stockToCatalog(items) {
     if (![it.size, it.qty, it.price].some((v) => String(v ?? "").trim() !== "")) continue;
     const { model: m0, color } = splitName(rawName);
     const { brand, model } = brandOf(brandIn, m0);
-    const key = `${brand}|${model}|${color}`.toLowerCase();
+    const supplier = isSupplier(it.source);
+    const key = matchKey(brand, model, color);
     let g = groups.get(key);
     if (!g) {
       const [category, type] = classify(rawName + " " + model);
-      g = { brand, model, color, category, type, raw: tidy(rawName), rows: [] };
+      g = { brand, model, color, category, type, raw: tidy(rawName), sizes: new Map(), own: false, sup: false, ownPrices: new Set(), supPrices: new Set() };
       groups.set(key, g);
     }
+    if (supplier) g.sup = true;
+    else g.own = true;
     const q = String(it.qty ?? "").trim();
     const qty = !q || q === "-" ? 0 : num(q) || 0;
     const price = num(it.price) || null;
+    if (price) (supplier ? g.supPrices : g.ownPrices).add(price);
+    const size = normSize(it.size);
+    const s = g.sizes.get(size);
+    if (!s) g.sizes.set(size, { size, qty, price, own: !supplier && !!price });
+    else {
+      s.qty += qty;
+      // Ціна з Emich має перевагу над ціною постачальника.
+      if (price && (!s.price || (!supplier && !s.own))) {
+        s.price = price;
+        s.own = !supplier;
+      }
+    }
     const mark = String(it.mark || "").trim();
-    g.rows.push({ size: normSize(it.size), qty, price });
     if (mark && !report.marks.includes(`${g.raw} (${mark})`)) report.marks.push(`${g.raw} (${mark})`);
   }
   const rows = [];
@@ -154,25 +175,35 @@ export function stockToCatalog(items) {
   let products = 0;
   let inStock = 0;
   for (const g of groups.values()) {
-    const priced = g.rows.filter((r) => r.price);
+    const list = [...g.sizes.values()];
+    const priced = list.filter((r) => r.price);
     if (!priced.length) {
-      report.noPrice.push(g.raw + (g.rows.some((r) => r.qty > 0) ? " (є кількість)" : ""));
+      report.noPrice.push(g.raw + (list.some((r) => r.qty > 0) ? " (є кількість)" : ""));
       continue;
     }
-    const base = priced[0].price;
+    const base = (priced.find((r) => r.own) || priced[0]).price;
     let article = slug(`${g.brand} ${g.model} ${g.color}`);
     while (used.has(article)) article += "-2";
     used.add(article);
     if (g.type === "Інше") report.unknownType.push(g.raw);
-    for (const r of g.rows) {
+    const label = `${g.brand} ${g.model}${g.color ? " " + g.color : ""}`;
+    if (g.own && g.sup) {
+      report.merged.push(label);
+      const own = [...g.ownPrices];
+      const sup = [...g.supPrices].filter((p) => !g.ownPrices.has(p));
+      if (own.length && sup.length) report.priceConflicts.push(`${label}: Emich ${own.join("/")}, постачальник ${sup.join("/")}`);
+    } else if (g.sup) report.supplierOnly.push(label);
+    for (const r of list) {
       if (!r.price && r.qty > 0) {
         report.qtyNoPrice.push(`${g.raw} ${r.size}`);
         continue;
       }
-      rows.push([article, g.model, g.model, g.brand, g.category, g.type, g.color, r.size, r.qty, r.price || base, "", "", "", "", "", "", "так"]);
+      // У спільній картці розмір, що є лише в постачальника, теж продається за ціною з Emich.
+      const price = g.own && g.ownPrices.size && !r.own ? base : r.price || base;
+      rows.push([article, g.model, g.model, g.brand, g.category, g.type, g.color, r.size, r.qty, price, "", "", "", "", "", "", "так"]);
     }
     products++;
-    if (g.rows.some((r) => r.qty > 0 && r.price)) inStock++;
+    if (list.some((r) => r.qty > 0 && r.price)) inStock++;
   }
   return { header: CATALOG_HEADER, rows, report: { products, inStock, rows: rows.length, ...report } };
 }
