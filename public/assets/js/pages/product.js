@@ -103,10 +103,10 @@ function render() {
     openCart();
   });
 
-  // Схожі товари: та сама категорія, спочатку того ж бренду
+  // Схожі товари: та сама категорія, спочатку того ж типу і бренду
   const related = products
     .filter((x) => x.id !== p.id && x.category === p.category && x.available)
-    .sort((a, b) => (b.brandSlug === p.brandSlug) - (a.brandSlug === p.brandSlug))
+    .sort((a, b) => (b.typeSlug === p.typeSlug) - (a.typeSlug === p.typeSlug) || (b.brandSlug === p.brandSlug) - (a.brandSlug === p.brandSlug))
     .slice(0, 4);
   if (related.length) {
     $("#related").innerHTML = `<div class="section__head"><h2 class="section__title">${esc(t("product.related"))}</h2></div><div class="grid">${related.map(cardHtml).join("")}</div>`;
