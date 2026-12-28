@@ -1,6 +1,6 @@
 // Спільна логіка каталогу: читає таблицю товарів (CSV) і збирає з неї картки товарів.
 // Використовується і на сайті, і на сервері (functions/), тому без залежностей, крім stock-import.js.
-import { stockToCatalog, toCsv } from "./stock-import.js";
+import { stockToCatalog, toCsv, matchKey } from "./stock-import.js";
 
 // Категорії каталогу. Значення зі стовпця «Категорія» таблиці зіставляються з aliases.
 export const CATEGORIES = [
@@ -345,4 +345,69 @@ export function colorSwatch(name) {
     if (!a.includes("gradient") && !b.includes("gradient")) return `linear-gradient(135deg,${a} 50%,${b} 50%)`;
   }
   return swatchOne(name);
+}
+
+// ---- Вкладка «Фото і описи»: один рядок = модель + колір (Бренд, Назва, Колір, Фото 1-6, Опис, Розмірна сітка).
+// Рядок з'єднується з карткою так само, як Emich і «Постачальники»: бренд, назва й колір без регістру та пробілів.
+export function parseMedia(csvText) {
+  const rows = parseCSV(csvText);
+  const media = new Map();
+  if (!rows.length) return media;
+  const head = rows[0].map(normHeader);
+  const col = (names) => head.findIndex((h) => names.includes(h));
+  const iBrand = col(["бренд", "brand"]);
+  const iName = col(["назва", "название", "name", "модель"]);
+  const iColor = col(["колір", "цвет", "color"]);
+  const iDesc = col(["опис", "описание", "description"]);
+  const iChart = col(["розмірна сітка", "размерная сетка", "сітка", "size chart"]);
+  const iPhotos = head.map((h, i) => (/^(фото|photo)\s*\d*$/.test(h) ? i : -1)).filter((i) => i >= 0);
+  if (iBrand < 0 || iName < 0) return media;
+  const cell = (r, i) => (i < 0 ? "" : String(r[i] ?? "").trim());
+  for (const r of rows.slice(1)) {
+    const brand = cell(r, iBrand);
+    const name = cell(r, iName);
+    if (!brand || !name) continue;
+    const images = [];
+    for (const i of iPhotos) for (const img of splitImages(cell(r, i))) if (!images.includes(img)) images.push(img);
+    media.set(matchKey(brand, name, cell(r, iColor)), { images, description: cell(r, iDesc), chart: cell(r, iChart) });
+  }
+  return media;
+}
+
+// ---- Вкладка «Розмірні сітки»: стовпець A — назва сітки. Перший рядок кожної сітки — заголовки
+// (Розмір, Груди, Талія…), наступні рядки з тією ж назвою — значення. Рядок «Примітка» додає текст під таблицею.
+export function parseSizeCharts(csvText) {
+  const charts = {};
+  for (const r of parseCSV(csvText)) {
+    const name = String(r[0] ?? "").trim();
+    if (!name || /^назва сітки$/i.test(name)) continue;
+    const cells = r.slice(1).map((c) => String(c ?? "").trim());
+    while (cells.length && !cells[cells.length - 1]) cells.pop();
+    if (!cells.length) continue;
+    const key = name.toLowerCase();
+    if (/^примітка$/i.test(cells[0])) {
+      if (charts[key]) charts[key].note = [charts[key].note, cells.slice(1).filter(Boolean).join(" ")].filter(Boolean).join("\n");
+      continue;
+    }
+    if (!charts[key]) charts[key] = { name, head: cells, rows: [], note: "" };
+    else charts[key].rows.push(cells);
+  }
+  for (const k of Object.keys(charts)) if (!charts[k].rows.length) delete charts[k];
+  return charts;
+}
+
+// Додає до карток фото, опис і розмірну сітку. Порожні клітинки нічого не змінюють.
+// Сітка: назва з рядка товару, а якщо її немає, сітка з назвою бренду.
+export function applyMedia(products, media, charts) {
+  for (const p of products) {
+    const m = media && media.get(matchKey(p.brand, p.model, p.color?.uk || ""));
+    if (m) {
+      if (m.images.length) p.images = m.images.slice();
+      if (m.description) p.description = { uk: m.description, ru: m.description };
+    }
+    const chartName = String((m && m.chart) || p.brand || "").toLowerCase();
+    const chart = charts && (charts[chartName] || charts[String(p.brand || "").toLowerCase()]);
+    if (chart) p.sizeChart = chart;
+  }
+  return products;
 }

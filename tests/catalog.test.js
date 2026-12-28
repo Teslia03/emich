@@ -159,3 +159,41 @@ test("stock sheet: the same item from Emich and a supplier becomes one card with
   assert.equal(out.report.priceConflicts.length, 1);
   assert.deepEqual(out.report.supplierOnly, ["Adanola Ultimate Tank Oat"]);
 });
+
+test("photos, descriptions and size charts from their own tabs join cards by brand, name and colour", async () => {
+  const { parseMedia, parseSizeCharts, applyMedia } = await import("../public/assets/js/catalog-core.js");
+  const { sheetTabUrl } = await import("../lib/products.js");
+  const ps = buildProducts(live, CATEGORIES);
+  const media = parseMedia(
+    [
+      "Бренд,Назва,Колір,Фото 1,Фото 2,Фото 3,Фото 4,Фото 5,Фото 6,Опис,Розмірна сітка",
+      'Skims,Fits Everybody T-Shirt,ONYX,https://a.example/1.jpg,https://a.example/2.jpg,,,,,"Перший абзац.\nДругий.",',
+      "Skims,Fits Everybody T-Shirt,Cocoa,,,,,,,,Skims бюстгальтери",
+    ].join("\n"),
+  );
+  const charts = parseSizeCharts(
+    [
+      "Назва сітки,Розмір,Груди см,Талія см",
+      "Skims,Розмір,Груди см,Талія см",
+      "Skims,XS,76-81,58-63",
+      "Skims,S,84-89,66-71",
+      'Skims,Примітка,"Якщо між розмірами, беріть більший."',
+      "Skims бюстгальтери,Розмір,Обхват під грудьми",
+      "Skims бюстгальтери,34B,74-76",
+    ].join("\n"),
+  );
+  applyMedia(ps, media, charts);
+  const onyx = ps.find((p) => p.article === "skims-fits-everybody-t-shirt-onyx");
+  assert.deepEqual(onyx.images, ["https://a.example/1.jpg", "https://a.example/2.jpg"]);
+  assert.equal(onyx.description.uk, "Перший абзац.\nДругий.");
+  assert.deepEqual(onyx.sizeChart.head, ["Розмір", "Груди см", "Талія см"]);
+  assert.equal(onyx.sizeChart.rows.length, 2);
+  assert.equal(onyx.sizeChart.note, "Якщо між розмірами, беріть більший.");
+  const cocoa = ps.find((p) => p.article === "skims-fits-everybody-t-shirt-cocoa");
+  assert.equal(cocoa.sizeChart.name, "Skims бюстгальтери");
+  assert.equal(ps.find((p) => p.brand === "Alo").sizeChart, undefined);
+  assert.equal(
+    sheetTabUrl("https://docs.google.com/spreadsheets/d/e/X/pub?gid=0&single=true&output=csv", 101),
+    "https://docs.google.com/spreadsheets/d/e/X/pub?gid=101&single=true&output=csv",
+  );
+});

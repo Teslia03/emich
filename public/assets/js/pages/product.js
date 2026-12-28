@@ -33,6 +33,14 @@ function colorsHtml() {
     .join("")}</div>`;
 }
 
+function sizeChartHtml() {
+  const c = p.sizeChart;
+  if (!c || !c.rows?.length) return "";
+  const head = `<tr>${c.head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr>`;
+  const rows = c.rows.map((r) => `<tr>${c.head.map((_, i) => `<td>${esc(r[i] || "")}</td>`).join("")}</tr>`).join("");
+  return `<details><summary>${esc(t("product.sizeChart"))}</summary><div class="size-chart"><table>${head}${rows}</table></div>${c.note ? `<p>${esc(c.note)}</p>` : ""}</details>`;
+}
+
 function render() {
   const name = tr(p.name);
   document.title = `${p.brand} ${name} | ${CONFIG.storeName}`;
@@ -44,7 +52,7 @@ function render() {
   let selected = single && p.variants[0].availability !== "out" ? p.variants[0] : null;
 
   $("#product").innerHTML = `<div class="product">
-    <div class="gallery">${images.map((src, i) => `<img src="${esc(src)}" alt="${esc(name)} ${i + 1}" ${i > 1 ? 'loading="lazy"' : ""} onerror="this.src='${PLACEHOLDER}'">`).join("")}</div>
+    <div class="gallery">${images.map((src, i) => `<img src="${esc(src)}" alt="${esc(name)} ${i + 1}" ${i > 1 ? 'loading="lazy"' : ""}>`).join("")}</div>
     <div class="product__info">
       <div class="product__brand"><a href="/catalog?brand=${esc(p.brandSlug)}">${esc(p.brand)}</a></div>
       <h1 class="product__name">${esc(name)}</h1>
@@ -63,10 +71,20 @@ function render() {
       <button class="btn btn--block" type="button" id="add" ${p.available ? "" : "disabled"}>${esc(p.available ? t("product.addToCart") : t("product.outOfStock"))}</button>
       <div class="details">
         ${tr(p.description) ? `<details open><summary>${esc(t("product.description"))}</summary><p>${esc(tr(p.description))}</p></details>` : ""}
+        ${sizeChartHtml()}
         <details><summary>${esc(t("product.delivery"))}</summary><p>${esc(t("product.deliveryText"))} <a class="link-under" href="/delivery">${esc(t("footer.delivery"))}</a></p></details>
       </div>
     </div>
   </div>`;
+
+  // Фото, що не відкрилося, прибираємо з галереї; якщо не відкрилося жодне, показуємо заглушку.
+  $all(".gallery img").forEach((img) =>
+    img.addEventListener("error", () => {
+      const gallery = img.parentElement;
+      img.remove();
+      if (gallery && !gallery.querySelector("img")) gallery.innerHTML = `<img src="${PLACEHOLDER}" alt="">`;
+    }),
+  );
 
   const note = $("#stock-note");
   const showNote = () => {
