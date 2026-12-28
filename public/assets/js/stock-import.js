@@ -1,0 +1,183 @@
+// Перетворює рядки складської таблиці (бренд, назва, розмір, кількість, ціна, позначка) на картки сайту:
+// відокремлює колір від назви, визначає категорію й тип, групує розміри одного товару.
+// Спільний для сайту, сервера і скрипта імпорту, тому без залежностей.
+
+const COLORS = [
+  "light provence blue/white", "champagne leopard print", "champagne tiger print", "dune crocodile print", "egret crocodile print",
+  "deep royal and stone", "athletic heather grey", "light heather grey", "natural white/gum", "candlelight yellow", "candy heart pink",
+  "carnation multi", "california blue", "paradise pink", "charcoal green", "heather grey", "heather gray", "white heather",
+  "barely pink", "clover green", "winter frost", "black / ivory", "eclipse/black", "bloom | sakura", "black/white", "white/white",
+  "candy pink", "anthracite", "sandstone", "tangerine", "espresso", "obsidian", "sunshine", "eclipse", "halite", "desert",
+  "marble", "sienna", "cherry", "jasper", "gravel", "toffee", "cloude", "yvory", "ivory", "egret", "black", "white", "cocoa",
+  "cloud", "mocha", "onyx", "clay", "sand", "bone", "soot", "navy", "tide", "fawn", "red",
+];
+const COLOR_FIX = { yvory: "Ivory", cloude: "Cloud", "bloom | sakura": "Bloom / Sakura", "black / ivory": "Black / Ivory" };
+const MODEL_FIX = [
+  [/Gleece/i, "Fleece"],
+  [/Suit UP Up/i, "Suit Up"],
+  [/^1\/4 Zip Pullover$/i, "Accolade 1/4 Zip Pullover"],
+  [/^Cotton Rib T-SHIRT Short Sleeve Top$/i, "Cotton Rib T-SHIRT Short Sleeve"],
+];
+const KEEP_CAPS = new Set(["NIKE&SKIMS", "DRI-FIT™", "SRHWC", "NY", "LA"]);
+
+const tidy = (s) => s.replace(/\s+/g, " ").replace(/\(\s+/g, "(").replace(/\s+\)/g, ")").trim();
+const titleWord = (w) => w.split(/([-/])/).map((p) => (p.length > 1 ? p[0].toUpperCase() + p.slice(1).toLowerCase() : p)).join("");
+function niceCase(s) {
+  return s
+    .split(" ")
+    .map((w) => {
+      const bare = w.replace(/[()]/g, "");
+      if (KEEP_CAPS.has(bare)) return w;
+      if (/[A-Z].*[A-Z]/.test(bare) && !/[a-z]/.test(bare)) return w.replace(bare, titleWord(bare));
+      return w;
+    })
+    .join(" ");
+}
+const colorCase = (c) =>
+  COLOR_FIX[c.toLowerCase()] ||
+  (/[а-яіїєґ]/i.test(c) ? c[0].toUpperCase() + c.slice(1).toLowerCase() : null) ||
+  c
+    .split(" ")
+    .map((w) => (w.toLowerCase() === "and" ? "and" : titleWord(w)))
+    .join(" ");
+
+function splitName(raw) {
+  let name = tidy(raw);
+  let note = "";
+  // Пояснення кирилицею в дужках (наприклад «( чорний )») на сайт не виносимо.
+  name = tidy(
+    name.replace(/\(([^)]*[а-яіїєґё][^)]*)\)/gi, (_, n) => {
+      note = tidy(n);
+      return "";
+    }),
+  );
+  if (raw.trim() === "Белая Health is Wealth") return { model: "Health Is Wealth Hat", color: "White" };
+  let model = name;
+  let color = "";
+  if (name.includes(" - ")) {
+    [model, color] = name.split(" - ").map(tidy);
+  } else {
+    const low = name.toLowerCase();
+    for (const c of COLORS) {
+      if (low.endsWith(" " + c)) {
+        model = tidy(name.slice(0, name.length - c.length));
+        color = name.slice(name.length - c.length);
+        break;
+      }
+    }
+  }
+  if (!color && note && !/комбез|кофта/i.test(note)) color = note;
+  for (const [re, rep] of MODEL_FIX) model = model.replace(re, rep);
+  return { model: niceCase(model), color: color ? colorCase(color) : "" };
+}
+
+function brandOf(brand, model) {
+  const b = brand.toLowerCase();
+  if (b === "csb") return { brand: "CSB", model: model.replace(/^csb /i, "") };
+  if (b === "alo" || b === "alo yoga") {
+    if (/^on /i.test(model)) return { brand: "On", model: model.replace(/^on /i, "") };
+    return { brand: "Alo", model: model.replace(/^alo /i, "") };
+  }
+  return { brand, model };
+}
+
+function classify(name) {
+  const n = name.toLowerCase();
+  const r = (re) => re.test(n);
+  if (r(/sneaker|runner|cloudtilt|cloudmonster/)) return ["Взуття", "Кросівки"];
+  if (r(/swim/)) return ["Одяг", "Купальники"];
+  if (r(/headband/)) return ["Аксесуари", "Пов'язки"];
+  if (r(/\bcap\b|\bhat\b|visor/)) return ["Аксесуари", "Кепки"];
+  if (r(/sock/)) return ["Аксесуари", "Шкарпетки"];
+  if (r(/tote|\bbag\b/)) return ["Аксесуари", "Сумки"];
+  if (r(/bodysuit|one piece/)) return ["Одяг", "Боді"];
+  if (r(/dress/)) return ["Одяг", "Сукні"];
+  if (r(/\bbra\b|bralette/)) return ["Одяг", "Бра"];
+  if (r(/legging|capri|fold over/)) return ["Одяг", "Легінси"];
+  if (r(/skirt/)) return ["Одяг", "Спідниці"];
+  if (r(/robe/)) return ["Одяг", "Халати"];
+  if (r(/boxer brief|\bbrief\b|thong|hipster/)) return ["Одяг", "Білизна"];
+  if (r(/\bshorts?\b(?! sleeve)|boxer/)) return ["Одяг", "Шорти"];
+  if (r(/pant|trouser|sweatpant|jogger/)) return ["Одяг", "Штани"];
+  if (r(/jacket|puffer|shacket/)) return ["Одяг", "Куртки"];
+  if (r(/hoodie|pullover|crewneck|sweater|cardigan|turtleneck/)) return ["Одяг", "Кофти"];
+  if (r(/long ?sleeve/)) return ["Одяг", "Лонгсліви"];
+  if (r(/t-shirt|tank|short sleeve|\btop\b|crop/)) return ["Одяг", "Футболки й топи"];
+  return ["Одяг", "Інше"];
+}
+
+const slug = (s) => s.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+const normSize = (s) => {
+  const t = (s || "").trim();
+  if (!t || t === "-" || /^os$/i.test(t)) return "One size";
+  return t.toUpperCase();
+};
+
+export const CATALOG_HEADER = ["Артикул", "Назва", "Модель", "Бренд", "Категорія", "Тип", "Колір", "Розмір", "Кількість", "Ціна", "Стара ціна", "Наявність", "Термін", "Фото", "Опис", "Новинка", "Показувати"];
+
+// «3600», «3 600», «3,600» і «3600,00» дають 3600.
+const num = (v) => {
+  let s = String(v ?? "").replace(/[\s\u00a0\u202f₴]/g, "").replace(/грн\.?/i, "");
+  if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) s = s.replace(/,/g, "");
+  s = s.replace(",", ".").replace(/[^\d.]/g, "");
+  return s === "" || Number.isNaN(Number(s)) ? null : Number(s);
+};
+
+// items: [{ brand, name, size, qty, price, mark }]. Повертає рядки таблиці сайту і звіт про пропущене.
+export function stockToCatalog(items) {
+  const groups = new Map();
+  const report = { noPrice: [], qtyNoPrice: [], marks: [], unknownType: [] };
+  for (const it of items) {
+    const rawName = String(it.name || "").trim();
+    const brandIn = String(it.brand || "").trim();
+    if (!rawName || !brandIn) continue;
+    // Рядок-заголовок розділу («ТОПИ МАЙКИ ФУТБОЛКИ»): немає ні розміру, ні кількості, ні ціни.
+    if (![it.size, it.qty, it.price].some((v) => String(v ?? "").trim() !== "")) continue;
+    const { model: m0, color } = splitName(rawName);
+    const { brand, model } = brandOf(brandIn, m0);
+    const key = `${brand}|${model}|${color}`.toLowerCase();
+    let g = groups.get(key);
+    if (!g) {
+      const [category, type] = classify(rawName + " " + model);
+      g = { brand, model, color, category, type, raw: tidy(rawName), rows: [] };
+      groups.set(key, g);
+    }
+    const q = String(it.qty ?? "").trim();
+    const qty = !q || q === "-" ? 0 : num(q) || 0;
+    const price = num(it.price) || null;
+    const mark = String(it.mark || "").trim();
+    g.rows.push({ size: normSize(it.size), qty, price });
+    if (mark && !report.marks.includes(`${g.raw} (${mark})`)) report.marks.push(`${g.raw} (${mark})`);
+  }
+  const rows = [];
+  const used = new Set();
+  let products = 0;
+  let inStock = 0;
+  for (const g of groups.values()) {
+    const priced = g.rows.filter((r) => r.price);
+    if (!priced.length) {
+      report.noPrice.push(g.raw + (g.rows.some((r) => r.qty > 0) ? " (є кількість)" : ""));
+      continue;
+    }
+    const base = priced[0].price;
+    let article = slug(`${g.brand} ${g.model} ${g.color}`);
+    while (used.has(article)) article += "-2";
+    used.add(article);
+    if (g.type === "Інше") report.unknownType.push(g.raw);
+    for (const r of g.rows) {
+      if (!r.price && r.qty > 0) {
+        report.qtyNoPrice.push(`${g.raw} ${r.size}`);
+        continue;
+      }
+      rows.push([article, g.model, g.model, g.brand, g.category, g.type, g.color, r.size, r.qty, r.price || base, "", "", "", "", "", "", "так"]);
+    }
+    products++;
+    if (g.rows.some((r) => r.qty > 0 && r.price)) inStock++;
+  }
+  return { header: CATALOG_HEADER, rows, report: { products, inStock, rows: rows.length, ...report } };
+}
+
+export function toCsv(header, rows) {
+  const cell = (v) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+  return [header, ...rows].map((r) => r.map(cell).join(",")).join("\n") + "\n";
+}

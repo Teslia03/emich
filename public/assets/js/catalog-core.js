@@ -1,5 +1,6 @@
 // Спільна логіка каталогу: читає таблицю товарів (CSV) і збирає з неї картки товарів.
-// Використовується і на сайті, і на сервері (functions/), тому без залежностей.
+// Використовується і на сайті, і на сервері (functions/), тому без залежностей, крім stock-import.js.
+import { stockToCatalog, toCsv } from "./stock-import.js";
 
 // Категорії каталогу. Значення зі стовпця «Категорія» таблиці зіставляються з aliases.
 export const CATEGORIES = [
@@ -201,6 +202,18 @@ export function buildProducts(csvText, categories) {
     }
   }
   const get = (r, key) => (map[key] === undefined ? "" : String(r[map[key]] ?? "").trim());
+
+  // Складська вибірка (Бренд, Назва, Розмір, Кількість, Ціна) без артикулів і категорій:
+  // спершу збираємо з неї картки, як це робить скрипт імпорту.
+  if (map.article === undefined && map.model === undefined && map.category === undefined && map.brand !== undefined && map.size !== undefined) {
+    const markIdx = rows[headerIdx].findIndex((h) => normHeader(h) === "позначка");
+    const items = rows.slice(headerIdx + 1).map((r) => ({
+      brand: get(r, "brand"), name: get(r, "name"), size: get(r, "size"), qty: get(r, "qty"), price: get(r, "price"),
+      mark: markIdx < 0 ? "" : String(r[markIdx] ?? "").trim(),
+    }));
+    const { header, rows: catalogRows } = stockToCatalog(items);
+    return buildProducts(toCsv(header, catalogRows), categories);
+  }
 
   const byArticle = new Map();
   let order = 0;

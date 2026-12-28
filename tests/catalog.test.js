@@ -98,3 +98,32 @@ test("mono webhook signature (DER) verifies", async () => {
   assert.equal(await verifyWebhook({}, body, sign, kp.publicKey), true);
   assert.equal(await verifyWebhook({}, body + " ", sign, kp.publicKey), false);
 });
+
+test("stock sheet format gives the same cards as the prepared file", () => {
+  const fromStock = buildProducts(readFileSync(new URL("./fixtures/stock-sample.csv", import.meta.url), "utf8"), CATEGORIES);
+  const fromFile = buildProducts(readFileSync(new URL("../public/data/products.csv", import.meta.url), "utf8"), CATEGORIES);
+  assert.equal(fromStock.length, fromFile.length);
+  assert.deepEqual(fromStock.map((p) => p.id), fromFile.map((p) => p.id));
+  assert.deepEqual(fromStock.find((p) => p.id === "skims-fits-everybody-t-shirt-onyx"), fromFile.find((p) => p.id === "skims-fits-everybody-t-shirt-onyx"));
+});
+
+test("stock sheet: rows without a price stay off the site, extra suppliers can be added as more brands", () => {
+  const csv = "Бренд,Назва,Розмір,Кількість,Ціна,Позначка\nAdanola,Ultimate Tank Black,s,2,2500,\nAdanola,Ultimate Tank Black,m,,,\nAdanola,Ribbed Shorts White,s,1,,\n";
+  const ps = buildProducts(csv, CATEGORIES);
+  assert.equal(ps.length, 1);
+  assert.equal(ps[0].brand, "Adanola");
+  assert.equal(ps[0].color.uk, "Black");
+  assert.deepEqual(ps[0].sizes, ["S", "M"]);
+  assert.equal(ps[0].variants.find((v) => v.size === "M").qty, 0);
+});
+
+test("stock sheet: section heading rows are skipped quietly", async () => {
+  const { stockToCatalog } = await import("../public/assets/js/stock-import.js");
+  const r = stockToCatalog([
+    { brand: "Alo", name: "ТОПИ МАЙКИ ФУТБОЛКИ" },
+    { brand: "Alo", name: "Aspire Tank Navy", size: "xs", qty: "2", price: "3,800" },
+  ]);
+  assert.equal(r.report.products, 1);
+  assert.deepEqual(r.report.noPrice, []);
+  assert.equal(r.rows[0][9], 3800);
+});
