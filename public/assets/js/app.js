@@ -133,6 +133,7 @@ export function cardHtml(p) {
     </div>
     <div class="card__brand">${esc(p.brand)}</div>
     <div class="card__name">${esc(tr(p.name))}</div>
+    ${tr(p.color) ? `<div class="card__color">${esc(tr(p.color))}</div>` : ""}
     ${priceHtml(p)}
     ${sizes.length > 1 || (sizes.length === 1 && !/one size/i.test(sizes[0])) ? `<div class="card__sizes">${sizes.map(esc).join(" · ")}</div>` : ""}
   </a>`;
@@ -198,7 +199,7 @@ function lineHtml(l, editable = true) {
     <div>
       <div class="line__brand">${esc(p.brand)}</div>
       <div class="line__name">${esc(tr(p.name))}</div>
-      <div class="line__meta">${esc(t("cart.size"))}: ${esc(l.variant.size)}${l.variant.availability === "preorder" ? " · " + esc(t("product.preorder")) : ""}${editable ? "" : " · × " + l.qty}</div>
+      <div class="line__meta">${tr(p.color) ? esc(tr(p.color)) + " · " : ""}${esc(t("cart.size"))}: ${esc(l.variant.size)}${l.variant.availability === "preorder" ? " · " + esc(t("product.preorder")) : ""}${editable ? "" : " · × " + l.qty}</div>
       <div class="line__row">
         ${
           editable

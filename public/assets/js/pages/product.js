@@ -1,3 +1,4 @@
+import { colorSiblings, colorSwatch } from "../catalog-core.js";
 import { CONFIG, t, tr, esc, $, $all, loadProducts, cardHtml, priceHtml, categoryName, addToCart, openCart, getCart, maxQty, PLACEHOLDER } from "../app.js";
 
 const id = new URLSearchParams(location.search).get("id");
@@ -17,6 +18,21 @@ function stockNote(v) {
   return { cls: "is-out", text: t("product.outOfStock") };
 }
 
+function colorsHtml() {
+  const color = tr(p.color);
+  const siblings = colorSiblings(products, p);
+  if (!color && siblings.length < 2) return "";
+  const label = `<div class="product__label"><span>${esc(t("product.color"))}: ${esc(color)}</span></div>`;
+  if (siblings.length < 2) return label;
+  return `${label}<div class="swatches">${siblings
+    .map((s) => {
+      const c = tr(s.color) || s.article;
+      const cls = `swatch${s.id === p.id ? " is-active" : ""}${s.available ? "" : " is-out"}`;
+      return `<a class="${cls}" href="/product?id=${encodeURIComponent(s.id)}" title="${esc(c)}" aria-label="${esc(c)}" style="background:${esc(colorSwatch(c))}"></a>`;
+    })
+    .join("")}</div>`;
+}
+
 function render() {
   const name = tr(p.name);
   document.title = `${p.brand} ${name} | ${CONFIG.storeName}`;
@@ -33,7 +49,7 @@ function render() {
       <div class="product__brand"><a href="/catalog?brand=${esc(p.brandSlug)}">${esc(p.brand)}</a></div>
       <h1 class="product__name">${esc(name)}</h1>
       <div id="price">${priceHtml(p, selected)}</div>
-      ${tr(p.color) ? `<div class="note">${esc(t("product.color"))}: ${esc(tr(p.color))}</div>` : ""}
+      ${colorsHtml()}
       <div class="product__label"><span>${esc(t("product.size"))}</span></div>
       <div class="sizes" role="radiogroup" aria-label="${esc(t("product.size"))}">
         ${p.variants

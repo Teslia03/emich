@@ -12,6 +12,7 @@ export const CATEGORIES = [
 const COLUMN_ALIASES = {
   article: ["артикул", "article", "sku", "код"],
   name: ["назва", "название", "name", "товар"],
+  model: ["модель", "model", "колекція", "коллекция"],
   name_ru: ["назва ru", "назва рус", "название ru", "name ru", "name_ru"],
   brand: ["бренд", "brand"],
   category: ["категорія", "категория", "category"],
@@ -214,6 +215,7 @@ export function buildProducts(csvText, categories) {
         id: slugify(article),
         article,
         name: { uk: name, ru: get(r, "name_ru") || name },
+        model: get(r, "model") || name,
         brand: get(r, "brand"),
         brandSlug: slugify(get(r, "brand")),
         category: matchCategory(get(r, "category"), categories),
@@ -289,4 +291,42 @@ export function buildProducts(csvText, categories) {
 
 export function findVariant(product, size) {
   return product.variants.find((v) => v.size.toLowerCase() === String(size || "").toLowerCase()) || null;
+}
+
+// Інші кольори тієї самої моделі (той самий бренд і та сама «Модель» у таблиці).
+export function colorSiblings(products, product) {
+  const key = (p) => `${p.brandSlug}|${String(p.model || p.name.uk).trim().toLowerCase()}`;
+  const k = key(product);
+  return products.filter((p) => key(p) === k);
+}
+
+// Колір кружечка за назвою кольору. Двоколірні («Black/White») малюються навпіл.
+const SWATCHES = [
+  [/leopard|tiger|crocodile|multi|print|stripe/, "repeating-linear-gradient(45deg,#c9a77c 0 4px,#6b4f33 4px 7px)"],
+  [/onyx|soot|obsidian|eclipse|black/, "#141414"],
+  [/dark navy|navy|deep royal/, "#1f2a44"],
+  [/california blue|provence|blue|periwinkle|tide/, "#7d97c4"],
+  [/anthracite|charcoal/, "#4a4a4a"],
+  [/heather|grey|gray|gravel|halite|marble|cloud/, "#bdbab4"],
+  [/espresso|cocoa|mocha|toffee/, "#5b3f30"],
+  [/sienna|jasper|desert|sandstone|clay|fawn|sand/, "#c49a7c"],
+  [/candy|pink|sakura|cherry/, "#e8a6b8"],
+  [/red|tangerine/, "#c8432f"],
+  [/yellow|sunshine/, "#efd36b"],
+  [/green|forest/, "#4d6b4a"],
+  [/white|bone|ivory|egret|ecru|natural|winter frost|softee/, "#f4f1ea"],
+];
+function swatchOne(name) {
+  const n = String(name || "").toLowerCase();
+  for (const [re, c] of SWATCHES) if (re.test(n)) return c;
+  return "#d9d6d0";
+}
+export function colorSwatch(name) {
+  const parts = String(name || "").split(/\s*\/\s*|\s+and\s+|,\s*/).filter(Boolean);
+  if (parts.length >= 2 && !/print|multi|stripe/i.test(name)) {
+    const a = swatchOne(parts[0]);
+    const b = swatchOne(parts[1]);
+    if (!a.includes("gradient") && !b.includes("gradient")) return `linear-gradient(135deg,${a} 50%,${b} 50%)`;
+  }
+  return swatchOne(name);
 }

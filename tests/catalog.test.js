@@ -1,12 +1,26 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildProducts, parseCSV, resolveImage, CATEGORIES, compareSizes } from "../public/assets/js/catalog-core.js";
+import { buildProducts, parseCSV, resolveImage, CATEGORIES, compareSizes, colorSiblings, colorSwatch } from "../public/assets/js/catalog-core.js";
 import { sheetCsvUrl } from "../lib/products.js";
 import { normalizePhone, newOrderId } from "../lib/util.js";
 import { derToRaw, verifyWebhook } from "../lib/mono.js";
 
-const demo = readFileSync(new URL("../public/data/products.csv", import.meta.url), "utf8");
+const demo = readFileSync(new URL("./fixtures/demo-products.csv", import.meta.url), "utf8");
+const live = readFileSync(new URL("../public/data/products.csv", import.meta.url), "utf8");
+
+test("store table: colours of one model are separate cards linked to each other", () => {
+  const ps = buildProducts(live, CATEGORIES);
+  assert.ok(ps.length > 200);
+  const tee = ps.find((p) => p.article === "skims-fits-everybody-t-shirt-onyx");
+  assert.deepEqual(tee.sizes, ["XS", "S", "M", "L"]);
+  assert.equal(tee.variants.find((v) => v.size === "M").availability, "out");
+  assert.equal(tee.price, 3100);
+  const sibs = colorSiblings(ps, tee).map((p) => p.color.uk);
+  assert.deepEqual(sibs, ["Onyx", "Cocoa"]);
+  for (const p of ps) assert.ok(p.price > 0 && p.brand && p.category, p.article);
+  assert.equal(colorSwatch("Black/White"), "linear-gradient(135deg,#141414 50%,#f4f1ea 50%)");
+});
 
 test("demo table builds products grouped by article", () => {
   const ps = buildProducts(demo, CATEGORIES);

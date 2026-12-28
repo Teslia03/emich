@@ -78,7 +78,7 @@ export async function onRequestPost(context) {
       const basket =
         payment === "cod"
           ? [{ name: `Передоплата за замовлення ${orderId}`, qty: 1, price: toPay, code: orderId }]
-          : lines.map((l) => ({ name: `${l.p.brand} ${l.p.name.uk}, ${l.v.size}`, qty: l.qty, price: l.v.price, code: `${l.p.article}-${l.v.size}` }));
+          : lines.map((l) => ({ name: `${l.p.brand} ${l.p.name.uk}${l.p.color.uk ? " " + l.p.color.uk : ""}, ${l.v.size}`, qty: l.qty, price: l.v.price, code: `${l.p.article}-${l.v.size}` }));
       const inv = await createInvoice(env, {
         amountUah: toPay,
         orderId,
@@ -106,7 +106,7 @@ export async function onRequestPost(context) {
     "",
     ...lines.map(
       (l) =>
-        `• ${escHtml(l.p.brand)} ${escHtml(l.p.name.uk)} (${escHtml(l.p.article)}), розмір ${escHtml(l.v.size)} × ${l.qty} = ${formatUah(l.sum)}${l.v.availability === "preorder" ? " <i>під замовлення</i>" : ""}`,
+        `• ${escHtml(l.p.brand)} ${escHtml(l.p.name.uk)}${l.p.color.uk ? ", " + escHtml(l.p.color.uk) : ""} (${escHtml(l.p.article)}), розмір ${escHtml(l.v.size)} × ${l.qty} = ${formatUah(l.sum)}${l.v.availability === "preorder" ? " <i>під замовлення</i>" : ""}`,
     ),
     "",
     `Разом: <b>${formatUah(total)}</b>`,

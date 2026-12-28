@@ -25,7 +25,7 @@ $("#categories").innerHTML = `<div class="section__head"><h2 class="section__tit
 // Нові надходження
 const fresh = products.filter((p) => p.isNew && p.available);
 const newList = (fresh.length ? fresh : products.filter((p) => p.available)).slice(0, 8);
-$("#new-arrivals").innerHTML = `<div class="section__head"><h2 class="section__title">${esc(t("home.new"))}</h2><a class="link-under" href="/catalog?new=1">${esc(t("home.viewAll"))}</a></div>
+$("#new-arrivals").innerHTML = `<div class="section__head"><h2 class="section__title">${esc(t("home.new"))}</h2><a class="link-under" href="${fresh.length ? "/catalog?new=1" : "/catalog"}">${esc(t("home.viewAll"))}</a></div>
   <div class="grid">${newList.map(cardHtml).join("")}</div>`;
 
 // Образи

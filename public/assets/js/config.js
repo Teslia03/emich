@@ -32,14 +32,14 @@ window.EMICH_CONFIG = {
     image: "/assets/img/placeholder-hero.svg",
     title: { uk: "Нова колекція", ru: "Новая коллекция" },
     subtitle: { uk: "Alo, Skims, Sporty & Rich та інші бренди в наявності в Україні", ru: "Alo, Skims, Sporty & Rich и другие бренды в наличии в Украине" },
-    button: { uk: "Дивитися новинки", ru: "Смотреть новинки" },
-    link: "/catalog?new=1",
+    button: { uk: "Перейти до каталогу", ru: "Перейти в каталог" },
+    link: "/catalog",
   },
 
   // Образи на головній: набори товарів за артикулами з таблиці
   looks: [
-    { title: { uk: "Образ для студії", ru: "Образ для студии" }, image: "/assets/img/placeholder-look.svg", articles: ["ALO-001", "ALO-002"] },
-    { title: { uk: "На кожен день", ru: "На каждый день" }, image: "/assets/img/placeholder-look.svg", articles: ["SKIMS-001", "SR-001"] },
-    { title: { uk: "Затишний вечір", ru: "Уютный вечер" }, image: "/assets/img/placeholder-look.svg", articles: ["SKIMS-002", "CSB-001"] },
+    { title: { uk: "Образ для студії", ru: "Образ для студии" }, image: "/assets/img/placeholder-look.svg", articles: ["alo-airbrush-heart-throb-bra-black-white", "alo-airbrush-7-8-high-waist-heart-throb-legging-black-white"] },
+    { title: { uk: "На кожен день", ru: "На каждый день" }, image: "/assets/img/placeholder-look.svg", articles: ["sporty-and-rich-yale-classic-zip-hoodie-heather-gray-navy", "sporty-and-rich-yale-classic-wide-sweatpant-heather-gray-navy"] },
+    { title: { uk: "Затишний вечір", ru: "Уютный вечер" }, image: "/assets/img/placeholder-look.svg", articles: ["skims-cotton-fleece-classic-zip-up-hoodie-onyx", "skims-cotton-fleece-classic-straight-leg-pant-onyx"] },
   ],
 };
