@@ -126,7 +126,8 @@ const num = (v) => {
 // Однакова річ з різних таблиць (Emich і «Постачальники») стає однією карткою: порівнюємо бренд,
 // назву й колір без регістру, пробілів і розділових знаків.
 const matchKey = (brand, model, color) => `${brand}|${model} ${color}`.toLowerCase().replace(/[^\p{L}\p{N}|]+/gu, "");
-const isSupplier = (src) => /постач|постав|supplier/i.test(String(src || ""));
+// Усе, що не позначено як «Emich» (наприклад «Інше» або «Постачальник»), вважається товаром постачальника; порожнє джерело = Emich.
+const isSupplier = (src) => { const s = String(src || "").trim(); return s !== "" && !/^emich$/i.test(s); };
 
 // items: [{ brand, name, size, qty, price, mark, source }]. source: «Emich» або «Постачальник».
 // Кількість одного розміру з обох таблиць складається; ціна береться з Emich, а якщо там її немає, від постачальника.
