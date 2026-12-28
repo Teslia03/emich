@@ -137,10 +137,17 @@ test("stock sheet: the same item from Emich and a supplier becomes one card with
     "Alo,airlift  high-waist 7/8 line up legging - black,S,2,8800,,Постачальник",
     "Alo,airlift  high-waist 7/8 line up legging - black,M,1,8800,,Постачальник",
     "Adanola,Ultimate Tank - Oat,s,1,2500,,Постачальник",
+    "SKIMS,FITS EVERYBODY T-SHIRT - Onyx,S,2,3100,,Інше",
+    "Skims,Fits Everybody T-SHIRT Onyx,xs,1,3100,,Emich",
+    "SKIMS,FITS EVERYBODY T-SHIRT - Onyx,XXS,1,3100,,Інше",
   ].join("\n");
   const out = {};
   const ps = buildProducts(csv, CATEGORIES, out);
-  assert.equal(ps.length, 2);
+  assert.equal(ps.length, 3);
+  // «SKIMS» великими літерами — той самий бренд, що й «Skims».
+  assert.equal(new Set(ps.map((p) => p.brand)).size, 3);
+  assert.ok(ps.every((p) => p.brand !== "SKIMS"));
+  assert.deepEqual(ps.find((p) => p.brand === "Skims").variants.map((v) => v.size), ["XXS", "XS", "S"]);
   const leg = ps.find((p) => p.brand === "Alo");
   const qty = Object.fromEntries(leg.variants.map((v) => [v.size, v.qty]));
   assert.deepEqual(qty, { XS: 3, S: 2, M: 2 });
@@ -148,7 +155,7 @@ test("stock sheet: the same item from Emich and a supplier becomes one card with
   assert.equal(leg.variants.find((v) => v.size === "XS").price, 8600);
   assert.equal(leg.variants.find((v) => v.size === "M").price, 8600);
   assert.equal(leg.variants.find((v) => v.size === "S").price, 8600);
-  assert.deepEqual(out.report.merged, ["Alo Airlift High-Waist 7/8 Line Up Legging Black"]);
+  assert.deepEqual(out.report.merged, ["Alo Airlift High-Waist 7/8 Line Up Legging Black", "Skims Fits Everybody T-Shirt Onyx"]);
   assert.equal(out.report.priceConflicts.length, 1);
   assert.deepEqual(out.report.supplierOnly, ["Adanola Ultimate Tank Oat"]);
 });

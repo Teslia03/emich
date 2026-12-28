@@ -78,7 +78,10 @@ function brandOf(brand, model) {
     if (/^on /i.test(model)) return { brand: "On", model: model.replace(/^on /i, "") };
     return { brand: "Alo", model: model.replace(/^alo /i, "") };
   }
-  return { brand, model };
+  // Один бренд, як би його не написали в таблицях («SKIMS», «skims», «Skims»), = один бренд на сайті.
+  const known = { skims: "Skims", "sporty & rich": "Sporty & Rich", "sporty and rich": "Sporty & Rich", adanola: "Adanola", on: "On" };
+  if (known[b]) return { brand: known[b], model };
+  return { brand: brand === brand.toUpperCase() && /[A-Z]/.test(brand) && brand.length > 3 ? niceCase(brand) : brand, model };
 }
 
 function classify(name) {
@@ -132,6 +135,14 @@ const isSupplier = (src) => { const s = String(src || "").trim(); return s !== "
 // items: [{ brand, name, size, qty, price, mark, source }]. source: «Emich» або «Постачальник».
 // Кількість одного розміру з обох таблиць складається; ціна береться з Emich, а якщо там її немає, від постачальника.
 // Повертає рядки таблиці сайту і звіт: пропущене, об'єднане, розбіжності цін.
+const SIZE_ORDER = ["XXS", "XS", "S", "M", "L", "XL", "XXL"];
+const sizeRank = (s) => {
+  const i = SIZE_ORDER.indexOf(String(s).toUpperCase());
+  if (i >= 0) return i;
+  const n = parseFloat(String(s).replace(",", "."));
+  return Number.isFinite(n) ? 100 + n : 1000;
+};
+
 export function stockToCatalog(items) {
   const groups = new Map();
   const report = { noPrice: [], qtyNoPrice: [], marks: [], unknownType: [], merged: [], priceConflicts: [], supplierOnly: [] };
@@ -177,6 +188,8 @@ export function stockToCatalog(items) {
   let inStock = 0;
   for (const g of groups.values()) {
     const list = [...g.sizes.values()];
+    // У спільній картці розміри з двох таблиць ідуть по порядку: XXS, XS, S, M, L…
+    if (g.own && g.sup) list.sort((a, b) => sizeRank(a.size) - sizeRank(b.size));
     const priced = list.filter((r) => r.price);
     if (!priced.length) {
       report.noPrice.push(g.raw + (list.some((r) => r.qty > 0) ? " (є кількість)" : ""));
