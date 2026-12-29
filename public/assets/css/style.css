@@ -319,3 +319,4 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 .swatch:hover { outline: 1px solid var(--text, #111); outline-offset: 2px; }
 .swatch.is-active { outline: 1.5px solid var(--text, #111); outline-offset: 3px; }
 .swatch.is-out { opacity: .45; }
+#look:empty, #related:empty { display: none; }

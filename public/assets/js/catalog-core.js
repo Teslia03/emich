@@ -360,6 +360,7 @@ export function parseMedia(csvText) {
   const iColor = col(["колір", "цвет", "color"]);
   const iDesc = col(["опис", "описание", "description"]);
   const iChart = col(["розмірна сітка", "размерная сетка", "сітка", "size chart"]);
+  const iKit = col(["комплект", "комплекти", "комплекты", "образ", "kit", "set"]);
   const iPhotos = head.map((h, i) => (/^(фото|photo)\s*\d*$/.test(h) ? i : -1)).filter((i) => i >= 0);
   if (iBrand < 0 || iName < 0) return media;
   const cell = (r, i) => (i < 0 ? "" : String(r[i] ?? "").trim());
@@ -369,7 +370,7 @@ export function parseMedia(csvText) {
     if (!brand || !name) continue;
     const images = [];
     for (const i of iPhotos) for (const img of splitImages(cell(r, i))) if (!images.includes(img)) images.push(img);
-    media.set(matchKey(brand, name, cell(r, iColor)), { images, description: cell(r, iDesc), chart: cell(r, iChart) });
+    media.set(matchKey(brand, name, cell(r, iColor)), { images, description: cell(r, iDesc), chart: cell(r, iChart), kits: splitKits(cell(r, iKit)) });
   }
   return media;
 }
@@ -404,10 +405,84 @@ export function applyMedia(products, media, charts) {
     if (m) {
       if (m.images.length) p.images = m.images.slice();
       if (m.description) p.description = { uk: m.description, ru: m.description };
+      if (m.kits && m.kits.length) p.kits = m.kits.slice();
     }
     const chartName = String((m && m.chart) || p.brand || "").toLowerCase();
     const chart = charts && (charts[chartName] || charts[String(p.brand || "").toLowerCase()]);
     if (chart) p.sizeChart = chart;
   }
   return products;
+}
+
+// ---- «Доповни образ». Стовпець «Комплект» у вкладці «Фото і описи»: однакове слово в рядках = один образ.
+// Одна річ може бути в кількох образах через кому або крапку з комою.
+export function splitKits(text) {
+  const out = [];
+  for (const k of String(text || "").split(/[,;\n]/)) {
+    const v = k.trim().replace(/\s+/g, " ").toLowerCase();
+    if (v && !out.includes(v)) out.push(v);
+  }
+  return out;
+}
+
+// Загальні слова, які не кажуть, з якої лінійки річ (крій, тип, довжина).
+const LOOK_STOP = new Set(
+  ("high waist high-waist mid rise mid-rise low full long short shorts sleeve sleeves longsleeve crop cropped top tank bra bralette " +
+    "legging leggings pant pants trouser trousers sweatpant sweatpants skirt dress hoodie jacket pullover crewneck crew neck zip up half " +
+    "t-shirt tee shirt bodysuit thong brief boxer sock socks hat cap the and with one piece regular straight leg wide logo scoop square " +
+    "plunge push strapless halter triangle ruched cheeky tanga bottom bikini onesie jogger tube racerback boatneck shortie mini sports " +
+    "pack lace cami slip oversized shrunken double waistband tennis front back sweater knit cardigan turtleneck capri biker unisex " +
+    // матеріали, що трапляються в різних лінійках («Cotton Rib» і «Cotton Jersey» — різні)
+    "cotton soft seamless ribbed rib-knit woven light weight body active")
+    .split(" "),
+);
+function lookTokens(p) {
+  const brand = new Set(String(p.brand || "").toLowerCase().split(/[^a-z0-9]+/));
+  const words = String(p.model || p.name?.uk || "").toLowerCase().replace(/&/g, " ").split(/[^a-z0-9а-яіїєґ'-]+/);
+  return new Set(words.filter((w) => w.length > 1 && !/^\d/.test(w) && !LOOK_STOP.has(w) && !brand.has(w) && !/pack$/.test(w)));
+}
+// Верх, низ чи цільна річ: купальник-топ і плавки одного типу «Купальники», але разом це образ.
+function lookRole(p) {
+  const n = String(p.model || p.name?.uk || "").toLowerCase();
+  if (/bodysuit|dress|one piece|onesie|romper|jumpsuit/.test(n)) return "full";
+  if (/bottom|thong|tanga|brief|hipster|legging|capri|pant|trouser|jogger|sweatpant|skirt|boxer|\bshorts?\b(?! sleeve)|fold over/.test(n)) return "bottom";
+  if (/\btop\b|bra\b|bralette|tank|t-shirt|tee\b|sleeve|hoodie|pullover|crewneck|sweater|cardigan|turtleneck|jacket|shacket|puffer|crop/.test(n)) return "top";
+  return "";
+}
+const lookColor = (p) => String(p.color?.uk || "").toLowerCase().replace(/\s+/g, "");
+
+// Речі для блоку «Доповни образ»: спершу ті, що в тому ж комплекті (задає власник у таблиці).
+// Якщо комплект не вказано (або всі речі з нього розпродано) — речі тієї ж лінійки, бренду й кольору, але іншого типу.
+export function completeLook(products, product, limit = 4) {
+  const modelKey = (p) => `${p.brandSlug}|${String(p.model || p.name?.uk || "").trim().toLowerCase()}`;
+  const others = products.filter((x) => x.id !== product.id && x.available);
+  if (product.kits && product.kits.length) {
+    const mine = new Set(product.kits);
+    const inKit = others.filter((x) => x.kits && x.kits.some((k) => mine.has(k)));
+    if (inKit.length) return { items: inKit.slice(0, Math.max(limit, 8)), byKit: true };
+  }
+  const color = lookColor(product);
+  const mine = lookTokens(product);
+  if (!color || !mine.size) return { items: [], byKit: false };
+  const scored = [];
+  for (const x of others) {
+    if (x.brandSlug !== product.brandSlug || lookColor(x) !== color) continue;
+    if (modelKey(x) === modelKey(product)) continue;
+    if (product.typeSlug && x.typeSlug === product.typeSlug && lookRole(x) === lookRole(product)) continue;
+    const theirs = lookTokens(x);
+    let score = 0;
+    for (const w of theirs) if (mine.has(w)) score++;
+    if (!score) continue;
+    // Верх до низу й навпаки — найкраща пара; аксесуари — в кінці.
+    const a = lookRole(product), b = lookRole(x);
+    const fit = !b ? 0 : (a === "top" && b === "bottom") || (a === "bottom" && b === "top") ? 3 : a === b ? 1 : 2;
+    scored.push({ x, score, fit });
+  }
+  scored.sort((a, b) => b.fit - a.fit || b.score - a.score || a.x.order - b.x.order);
+  // Спершу по одній речі кожного типу, щоб у блоці не було трьох боді поспіль.
+  const picked = [];
+  const types = new Set();
+  for (const { x } of scored) if (picked.length < limit && !types.has(x.typeSlug)) { picked.push(x); types.add(x.typeSlug); }
+  for (const { x } of scored) if (picked.length < limit && !picked.includes(x)) picked.push(x);
+  return { items: picked, byKit: false };
 }

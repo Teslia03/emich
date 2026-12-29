@@ -197,3 +197,34 @@ test("photos, descriptions and size charts from their own tabs join cards by bra
     "https://docs.google.com/spreadsheets/d/e/X/pub?gid=101&single=true&output=csv",
   );
 });
+
+test("complete the look: kits from the sheet first, otherwise the same line and colour", async () => {
+  const { parseMedia, applyMedia, completeLook, splitKits } = await import("../public/assets/js/catalog-core.js");
+  assert.deepEqual(splitKits(" Образ 1, образ 1; Airlift чорний "), ["образ 1", "airlift чорний"]);
+  const ps = buildProducts(live, CATEGORIES);
+  const media = parseMedia(
+    [
+      "Бренд,Назва,Колір,Фото 1,Опис,Розмірна сітка,Комплект",
+      "Alo,Airlift Line Up Bra,Black,,,,Чорний спорт",
+      "Alo,Accolade Straight Leg Sweatpant,Black,,,,\"чорний спорт, худі\"",
+    ].join("\n"),
+  );
+  applyMedia(ps, media, {});
+  const bra = ps.find((p) => p.model === "Airlift Line Up Bra" && p.color.uk === "Black");
+  const pants = ps.find((p) => p.model === "Accolade Straight Leg Sweatpant" && p.color.uk === "Black");
+  const kit = completeLook(ps, bra);
+  assert.equal(kit.byKit, true);
+  assert.deepEqual(kit.items.map((x) => x.id), [pants.id]);
+  // Без комплекту: та сама лінійка й колір, інший тип, верх до низу першим.
+  const legging = ps.find((p) => p.model === "Airlift High-Waist 7/8 Line Up Legging" && p.color.uk === "Navy");
+  const auto = completeLook(ps, legging);
+  assert.equal(auto.byKit, false);
+  assert.equal(auto.items[0].model, "Airlift Line Up Bra");
+  assert.equal(auto.items[0].color.uk, "Navy");
+  // Купальник: топ і плавки одного типу, але це пара.
+  const swimTop = ps.find((p) => p.model === "Signature Swim Triangle Top" && p.color.uk === "Tangerine");
+  assert.deepEqual(completeLook(ps, swimTop).items.map((x) => x.model), ["Signature Swim Ruched Thong Bikini Bottom"]);
+  // Різні лінійки з того самого матеріалу не змішуються.
+  const ribTank = ps.find((p) => p.model === "Cotton Rib Tank" && p.color.uk === "Bone");
+  assert.ok(completeLook(ps, ribTank).items.every((x) => /Cotton Rib/.test(x.model)));
+});

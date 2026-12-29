@@ -1,4 +1,4 @@
-import { colorSiblings, colorSwatch } from "../catalog-core.js";
+import { colorSiblings, colorSwatch, completeLook } from "../catalog-core.js";
 import { CONFIG, t, tr, esc, $, $all, loadProducts, cardHtml, priceHtml, categoryName, addToCart, openCart, getCart, maxQty, PLACEHOLDER } from "../app.js";
 
 const id = new URLSearchParams(location.search).get("id");
@@ -121,9 +121,16 @@ function render() {
     openCart();
   });
 
+  // Доповни образ: речі з того ж комплекту (стовпець «Комплект» у таблиці) або тієї ж лінійки й кольору
+  const look = completeLook(products, p).items;
+  if (look.length) {
+    $("#look").innerHTML = `<div class="section__head"><h2 class="section__title">${esc(t("product.completeLook"))}</h2></div><div class="grid">${look.map(cardHtml).join("")}</div>`;
+  }
+  const inLook = new Set(look.map((x) => x.id));
+
   // Схожі товари: та сама категорія, спочатку того ж типу і бренду
   const related = products
-    .filter((x) => x.id !== p.id && x.category === p.category && x.available)
+    .filter((x) => x.id !== p.id && !inLook.has(x.id) && x.category === p.category && x.available)
     .sort((a, b) => (b.typeSlug === p.typeSlug) - (a.typeSlug === p.typeSlug) || (b.brandSlug === p.brandSlug) - (a.brandSlug === p.brandSlug))
     .slice(0, 4);
   if (related.length) {
