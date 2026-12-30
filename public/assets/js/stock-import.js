@@ -15,6 +15,8 @@ const COLOR_FIX = { yvory: "Ivory", cloude: "Cloud", tofee: "Toffee", "red wood"
 const MODEL_FIX = [
   [/Gleece/i, "Fleece"],
   [/LongSleeve/i, "Long Sleeve"],
+  // Skims перейменувала «Cotton Fleece Classic …» на «Cotton Fleece …»: старі сторінки ведуть на нові з тим самим артикулом.
+  [/^Cotton Fleece Classic (Jogger|Short|Straight Leg Pant|Zip Up Hoodie)$/i, "Cotton Fleece $1"],
   [/Suit UP Up/i, "Suit Up"],
   [/^1\/4 Zip Pullover$/i, "Accolade 1/4 Zip Pullover"],
   [/^Cotton Rib T-SHIRT Short Sleeve Top$/i, "Cotton Rib T-SHIRT Short Sleeve"],
