@@ -69,6 +69,7 @@ function render() {
       </div>
       <div class="stock-note" id="stock-note"></div>
       <button class="btn btn--block" type="button" id="add" ${p.available ? "" : "disabled"}>${esc(p.available ? t("product.addToCart") : t("product.outOfStock"))}</button>
+      ${p.available ? `<button class="btn btn--light btn--block btn--buy-now" type="button" id="buy-now">${esc(t("product.buyNow"))}</button>` : ""}
       <div class="details">
         ${tr(p.description) ? `<details open><summary>${esc(t("product.description"))}</summary><p>${esc(tr(p.description))}</p></details>` : ""}
         ${sizeChartHtml()}
@@ -106,12 +107,13 @@ function render() {
     }),
   );
 
+  const askSize = () => {
+    note.className = "stock-note is-out";
+    note.textContent = t("product.chooseSize");
+  };
+
   $("#add").addEventListener("click", () => {
-    if (!selected) {
-      note.className = "stock-note is-out";
-      note.textContent = t("product.chooseSize");
-      return;
-    }
+    if (!selected) return askSize();
     const inCart = getCart().find((l) => l.id === p.id && l.size === selected.size);
     if (inCart && inCart.qty >= maxQty(selected)) {
       openCart();
@@ -119,6 +121,14 @@ function render() {
     }
     addToCart(p.id, selected.size, 1);
     openCart();
+  });
+
+  // Купити в один клік: кладемо обраний розмір у кошик (якщо його там ще немає) і одразу відкриваємо оформлення.
+  // Інші речі в кошику лишаються, тож на оформленні буде весь кошик.
+  $("#buy-now")?.addEventListener("click", () => {
+    if (!selected) return askSize();
+    if (!getCart().some((l) => l.id === p.id && l.size === selected.size)) addToCart(p.id, selected.size, 1);
+    location.href = "/checkout";
   });
 
   // Доповни образ: речі з того ж комплекту (стовпець «Комплект» у таблиці) або тієї ж лінійки й кольору
