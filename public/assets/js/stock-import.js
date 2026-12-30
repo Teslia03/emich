@@ -20,6 +20,14 @@ const MODEL_FIX = [
   [/Suit UP Up/i, "Suit Up"],
   [/^1\/4 Zip Pullover$/i, "Accolade 1/4 Zip Pullover"],
   [/^Cotton Rib T-SHIRT Short Sleeve Top$/i, "Cotton Rib T-SHIRT Short Sleeve"],
+  // Власник підтвердив 30 груд.: у постачальника той самий бюстгальтер під іншою назвою.
+  [/^Ultimate Teardrop Push-Up Bra$/i, "Skims Ultimate Push Up Plunge/Teardrop Bra"],
+];
+// Колір, який постачальник пише інакше, ніж Emich і сайт бренду, для конкретної моделі (власник підтвердив 30 груд.).
+const MODEL_COLOR_FIX = [
+  [/(^|\s)Sunset Sneaker$/i, "black", "Black / Ivory"],
+  [/^Airlift (High-Waist Suit Up Legging|Suit Up Bra)$/i, "black/white", "Black"],
+  [/^(Alo )?Splendor Bra$/i, "black/white", "White/Black"],
 ];
 const KEEP_CAPS = new Set(["NIKE&SKIMS", "DRI-FIT™", "SRHWC", "NY", "LA"]);
 
@@ -74,6 +82,7 @@ function splitName(raw) {
   }
   if (!color && note && !/комбез|кофта/i.test(note)) color = note;
   for (const [re, rep] of MODEL_FIX) model = model.replace(re, rep);
+  for (const [re, from, to] of MODEL_COLOR_FIX) if (re.test(model) && color.toLowerCase() === from) color = to;
   return { model: niceCase(model), color: color ? colorCase(color) : "" };
 }
 
