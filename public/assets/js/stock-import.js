@@ -11,9 +11,10 @@ const COLORS = [
   "marble", "sienna", "cherry", "jasper", "gravel", "toffee", "cloude", "yvory", "ivory", "egret", "black", "white", "cocoa",
   "cloud", "mocha", "onyx", "clay", "sand", "bone", "soot", "navy", "tide", "fawn", "red",
 ];
-const COLOR_FIX = { yvory: "Ivory", cloude: "Cloud", tofee: "Toffee", "bloom | sakura": "Bloom / Sakura", "black / ivory": "Black / Ivory" };
+const COLOR_FIX = { yvory: "Ivory", cloude: "Cloud", tofee: "Toffee", "red wood": "Redwood", "outmeal heather": "Oatmeal Heather", "bloom | sakura": "Bloom / Sakura", "black / ivory": "Black / Ivory" };
 const MODEL_FIX = [
   [/Gleece/i, "Fleece"],
+  [/LongSleeve/i, "Long Sleeve"],
   [/Suit UP Up/i, "Suit Up"],
   [/^1\/4 Zip Pullover$/i, "Accolade 1/4 Zip Pullover"],
   [/^Cotton Rib T-SHIRT Short Sleeve Top$/i, "Cotton Rib T-SHIRT Short Sleeve"],
