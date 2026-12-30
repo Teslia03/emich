@@ -11,7 +11,7 @@ const COLORS = [
   "marble", "sienna", "cherry", "jasper", "gravel", "toffee", "cloude", "yvory", "ivory", "egret", "black", "white", "cocoa",
   "cloud", "mocha", "onyx", "clay", "sand", "bone", "soot", "navy", "tide", "fawn", "red",
 ];
-const COLOR_FIX = { yvory: "Ivory", cloude: "Cloud", "bloom | sakura": "Bloom / Sakura", "black / ivory": "Black / Ivory" };
+const COLOR_FIX = { yvory: "Ivory", cloude: "Cloud", tofee: "Toffee", "bloom | sakura": "Bloom / Sakura", "black / ivory": "Black / Ivory" };
 const MODEL_FIX = [
   [/Gleece/i, "Fleece"],
   [/Suit UP Up/i, "Suit Up"],
@@ -20,7 +20,10 @@ const MODEL_FIX = [
 ];
 const KEEP_CAPS = new Set(["NIKE&SKIMS", "DRI-FIT™", "SRHWC", "NY", "LA"]);
 
-const tidy = (s) => s.replace(/\s+/g, " ").replace(/\(\s+/g, "(").replace(/\s+\)/g, ")").trim();
+// Кирилична літера посеред латинського слова («Сotton» з кириличною «С») стає латинською, інакше назви не збігаються.
+const LOOKALIKE = { А: "A", В: "B", С: "C", Е: "E", Н: "H", І: "I", К: "K", М: "M", О: "O", Р: "P", Т: "T", Х: "X", а: "a", с: "c", е: "e", і: "i", о: "o", р: "p", х: "x", у: "y" };
+const latinWords = (s) => s.replace(/\S+/g, (w) => (/[A-Za-z]/.test(w) && /[а-яіїєґ]/i.test(w) ? w.replace(/[А-яІіЇїЄєҐґ]/g, (ch) => LOOKALIKE[ch] || ch) : w));
+const tidy = (s) => latinWords(s).replace(/\s+/g, " ").replace(/\(\s+/g, "(").replace(/\s+\)/g, ")").trim();
 const titleWord = (w) => w.split(/([-/])/).map((p) => (p.length > 1 ? p[0].toUpperCase() + p.slice(1).toLowerCase() : p)).join("");
 function niceCase(s) {
   return s
@@ -93,7 +96,9 @@ function classify(name) {
   if (r(/\bcap\b|\bhat\b|visor/)) return ["Аксесуари", "Кепки"];
   if (r(/sock/)) return ["Аксесуари", "Шкарпетки"];
   if (r(/tote|\bbag\b/)) return ["Аксесуари", "Сумки"];
+  if (r(/slipper/)) return ["Взуття", "Капці"];
   if (r(/bodysuit|one piece/)) return ["Одяг", "Боді"];
+  if (r(/onesie|romper|jumpsuit/)) return ["Одяг", "Комбінезони"];
   if (r(/dress/)) return ["Одяг", "Сукні"];
   if (r(/\bbra\b|bralette/)) return ["Одяг", "Бра"];
   if (r(/legging|capri|fold over/)) return ["Одяг", "Легінси"];
@@ -103,7 +108,7 @@ function classify(name) {
   if (r(/\bshorts?\b(?! sleeve)|boxer/)) return ["Одяг", "Шорти"];
   if (r(/pant|trouser|sweatpant|jogger/)) return ["Одяг", "Штани"];
   if (r(/jacket|puffer|shacket/)) return ["Одяг", "Куртки"];
-  if (r(/hoodie|pullover|crewneck|sweater|cardigan|turtleneck/)) return ["Одяг", "Кофти"];
+  if (r(/hoodie|pullover|crewneck|sweat ?shirt|sweater|cardigan|turtleneck/)) return ["Одяг", "Кофти"];
   if (r(/long ?sleeve/)) return ["Одяг", "Лонгсліви"];
   if (r(/t-shirt|tank|short sleeve|\btop\b|crop/)) return ["Одяг", "Футболки й топи"];
   return ["Одяг", "Інше"];
@@ -128,7 +133,10 @@ const num = (v) => {
 
 // Однакова річ з різних таблиць (Emich і «Постачальники») стає однією карткою: порівнюємо бренд,
 // назву й колір без регістру, пробілів і розділових знаків.
-export const matchKey = (brand, model, color) => `${brand}|${model} ${color}`.toLowerCase().replace(/[^\p{L}\p{N}|]+/gu, "");
+// Порядок слів у назві моделі не важливий: «Airbrush 7/8 High-Waist …» і «Airbrush High-Waist 7/8 …» = одна річ.
+const words = (s) => String(s).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+export const matchKey = (brand, model, color) =>
+  `${words(brand).join("")}|${words(tidy(String(model))).sort().join("")}|${words(color).join("")}`;
 // Усе, що не позначено як «Emich» (наприклад «Інше» або «Постачальник»), вважається товаром постачальника; порожнє джерело = Emich.
 const isSupplier = (src) => { const s = String(src || "").trim(); return s !== "" && !/^emich$/i.test(s); };
 
