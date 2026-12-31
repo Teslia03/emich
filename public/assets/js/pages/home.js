@@ -126,7 +126,7 @@ if (slides.length) {
 $("#brand-strip").innerHTML = `<div class="brand-strip__row">${brands.map((b) => `<a href="/catalog?brand=${esc(b.slug)}">${esc(b.name)}</a>`).join("")}</div>`;
 
 /* ---------- Категорії (9 плиток) ---------- */
-const SHAPEWEAR = /sculpt|skims body/i;
+const SHAPEWEAR = /seamless sculpt|skims body/i;
 const CAT_TILES = [
   { key: "cat.jackets", types: ["Куртки"] },
   { key: "cat.hoodies", types: ["Кофти"] },
@@ -134,7 +134,7 @@ const CAT_TILES = [
   { key: "cat.leggings", types: ["Легінси"] },
   { key: "cat.tops", types: ["Футболки й топи", "Бра"] },
   { key: "cat.bodysuits", types: ["Боді"], not: SHAPEWEAR },
-  { key: "cat.shapewear", q: "sculpt", match: SHAPEWEAR },
+  { key: "cat.shapewear", q: "seamless sculpt", match: SHAPEWEAR },
   { key: "cat.shoes", category: "shoes" },
   { key: "cat.accessories", category: "accessories" },
 ];
