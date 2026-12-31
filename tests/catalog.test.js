@@ -228,3 +228,27 @@ test("complete the look: kits from the sheet first, otherwise the same line and 
   const ribTank = ps.find((p) => p.model === "Cotton Rib Tank" && p.color.uk === "Bone");
   assert.ok(completeLook(ps, ribTank).items.every((x) => /Cotton Rib/.test(x.model)));
 });
+
+test("bestseller mark and sale price from «Фото і описи»", async () => {
+  const { parseMedia, applyMedia } = await import("../public/assets/js/catalog-core.js");
+  const ps = buildProducts(live, CATEGORIES);
+  const onyx0 = ps.find((p) => p.article === "skims-fits-everybody-t-shirt-onyx");
+  const base = onyx0.price;
+  const media = parseMedia(
+    [
+      "Бренд,Назва,Колір,Фото 1,Опис,Розмірна сітка,Комплект,Посадка,Бестселер,Розпродаж",
+      `Skims,Fits Everybody T-Shirt,Onyx,,,,,,так,"${base - 500}"`,
+      `Skims,Fits Everybody T-Shirt,Cocoa,,,,,,,${base + 1000}`,
+    ].join("\n"),
+  );
+  applyMedia(ps, media, {});
+  const onyx = ps.find((p) => p.article === "skims-fits-everybody-t-shirt-onyx");
+  assert.equal(onyx.bestseller, true);
+  assert.equal(onyx.price, base - 500);
+  assert.equal(onyx.oldPrice, base);
+  assert.equal(onyx.sale, true);
+  assert.ok(onyx.variants.every((v) => v.oldPrice === base && v.price === base - 500));
+  const cocoa = ps.find((p) => p.article === "skims-fits-everybody-t-shirt-cocoa");
+  assert.equal(cocoa.sale, false); // «знижка» більша за ціну не діє
+  assert.equal(cocoa.bestseller, undefined);
+});

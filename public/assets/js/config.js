@@ -12,6 +12,7 @@ window.EMICH_CONFIG = {
     email: "hello@emichstore.com.ua", // TODO: ваша пошта
     instagram: "emich_store",
     telegram: "", // наприклад "emich_store"
+    tiktok: "", // наприклад "emich_store"
     city: "Україна",
   },
 
@@ -23,23 +24,21 @@ window.EMICH_CONFIG = {
 
   // Бігучий рядок угорі сайту
   announcement: {
-    uk: "Оригінальний одяг з США · Доставка Новою поштою по всій Україні",
-    ru: "Оригинальная одежда из США · Доставка Новой почтой по всей Украине",
+    uk: "Тільки оригінал · Доставка Новою поштою по всій Україні",
+    ru: "Только оригинал · Доставка Новой почтой по всей Украине",
   },
 
-  // Головний банер і банери категорій. Фото замініть своїми (шлях або посилання).
-  hero: {
-    image: "/assets/img/placeholder-hero.svg",
-    title: { uk: "Нова колекція", ru: "Новая коллекция" },
-    subtitle: { uk: "Alo, Skims, Sporty & Rich та інші бренди в наявності в Україні", ru: "Alo, Skims, Sporty & Rich и другие бренды в наличии в Украине" },
-    button: { uk: "Перейти до каталогу", ru: "Перейти в каталог" },
-    link: "/catalog",
-  },
-
-  // Образи на головній: набори товарів за артикулами з таблиці
-  looks: [
-    { title: { uk: "Образ для студії", ru: "Образ для студии" }, image: "/assets/img/placeholder-look.svg", articles: ["alo-airbrush-heart-throb-bra-black-white", "alo-airbrush-7-8-high-waist-heart-throb-legging-black-white"] },
-    { title: { uk: "На кожен день", ru: "На каждый день" }, image: "/assets/img/placeholder-look.svg", articles: ["sporty-and-rich-yale-classic-zip-hoodie-heather-gray-navy", "sporty-and-rich-yale-classic-wide-sweatpant-heather-gray-navy"] },
-    { title: { uk: "Затишний вечір", ru: "Уютный вечер" }, image: "/assets/img/placeholder-look.svg", articles: ["skims-cotton-fleece-classic-zip-up-hoodie-onyx", "skims-cotton-fleece-classic-straight-leg-pant-onyx"] },
+  // Слайдер на головній. image — ваше фото (шлях або посилання); якщо порожньо, беремо фото товарів бренду.
+  heroSlides: [
+    { brand: "Skims", image: "", title: { uk: "Нова колекція Skims", ru: "Новая коллекция Skims" }, caption: { uk: "База на кожен день", ru: "База на каждый день" }, button: { uk: "Дивитися Skims", ru: "Смотреть Skims" }, link: "/catalog?brand=skims" },
+    { brand: "Alo", image: "", title: { uk: "Alo для студії і міста", ru: "Alo для студии и города" }, caption: { uk: "Легінси, бра і худі", ru: "Леггинсы, бра и худи" }, button: { uk: "Дивитися Alo", ru: "Смотреть Alo" }, link: "/catalog?brand=alo" },
+    { brand: "Sporty & Rich", image: "", title: { uk: "Sporty & Rich", ru: "Sporty & Rich" }, caption: { uk: "Затишна класика", ru: "Уютная классика" }, button: { uk: "Дивитися", ru: "Смотреть" }, link: "/catalog?brand=sporty-and-rich" },
   ],
+
+  // «Як носять» на головній: фото образу і річ з каталогу (id товару — кінець адреси сторінки товару після ?id=).
+  // x і y — де стоїть крапка на фото, у відсотках. Якщо список порожній, беремо фото товарів.
+  looks: [],
+
+  // Instagram на головній: до 6 ваших фото (шлях або посилання). Якщо порожньо, показуємо фото товарів.
+  instagramPhotos: [],
 };

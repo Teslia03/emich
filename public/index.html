@@ -11,18 +11,22 @@
 <meta property="og:site_name" content="Emich Store">
 <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/assets/css/style.css">
+<link rel="stylesheet" href="/assets/css/home.css">
 <script src="/assets/js/config.js"></script>
 <script src="/assets/js/i18n.js"></script>
 </head>
 <body>
-<main id="home">
-  <section class="hero" id="hero"></section>
-  <div class="marquee" id="marquee" aria-label="Бренди"></div>
-  <section class="section container" id="categories"></section>
-  <section class="section container" id="new-arrivals"></section>
-  <section class="section container" id="looks"></section>
-  <section class="section container" id="brands"></section>
-  <section class="section container" id="instagram"></section>
+<main id="home" class="home">
+  <section class="stories container" id="stories" aria-label="Сторіс"></section>
+  <section class="hero2 container" id="hero" aria-roledescription="carousel"></section>
+  <nav class="brand-strip" id="brand-strip" aria-label="Бренди"></nav>
+  <section class="hsec container" id="categories"></section>
+  <section class="hsec" id="bestsellers" hidden></section>
+  <section class="hsec container" id="sale" hidden></section>
+  <section class="hsec" id="looks" hidden></section>
+  <section class="hsec" id="new-arrivals" hidden></section>
+  <section class="hsec" id="instagram"></section>
+  <section class="benefits container" id="benefits"></section>
 </main>
 <script type="module" src="/assets/js/pages/home.js"></script>
 </body>

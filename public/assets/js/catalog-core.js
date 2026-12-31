@@ -374,6 +374,8 @@ export function parseMedia(csvText) {
   const iChart = col(["розмірна сітка", "размерная сетка", "сітка", "size chart"]);
   const iKit = col(["комплект", "комплекти", "комплекты", "образ", "kit", "set"]);
   const iFit = col(["посадка", "fit"]);
+  const iBest = col(["бестселер", "bestseller", "хіт"]);
+  const iSale = col(["розпродаж", "ціна розпродажу", "sale", "sale price"]);
   const iPhotos = head.map((h, i) => (/^(фото|photo)\s*\d*$/.test(h) ? i : -1)).filter((i) => i >= 0);
   if (iBrand < 0 || iName < 0) return media;
   const cell = (r, i) => (i < 0 ? "" : String(r[i] ?? "").trim());
@@ -383,7 +385,8 @@ export function parseMedia(csvText) {
     if (!brand || !name) continue;
     const images = [];
     for (const i of iPhotos) for (const img of splitImages(cell(r, i))) if (!images.includes(img)) images.push(img);
-    media.set(matchKey(brand, name, cell(r, iColor)), { images, description: cell(r, iDesc), chart: cell(r, iChart), kits: splitKits(cell(r, iKit)), fit: cell(r, iFit) });
+    media.set(matchKey(brand, name, cell(r, iColor)), { images, description: cell(r, iDesc), chart: cell(r, iChart), kits: splitKits(cell(r, iKit)), fit: cell(r, iFit),
+      bestseller: isYes(cell(r, iBest)), salePrice: parseNumber(cell(r, iSale)) });
   }
   return media;
 }
@@ -420,12 +423,35 @@ export function applyMedia(products, media, charts) {
       if (m.description) p.description = { uk: m.description, ru: m.description };
       if (m.kits && m.kits.length) p.kits = m.kits.slice();
       if (m.fit) p.fit = { uk: m.fit, ru: m.fit };
+      if (m.bestseller) p.bestseller = true;
+      if (m.salePrice) applySalePrice(p, m.salePrice);
     }
     const chartName = String((m && m.chart) || p.brand || "").toLowerCase();
     const chart = charts && (charts[chartName] || charts[String(p.brand || "").toLowerCase()]);
     if (chart) p.sizeChart = chart;
   }
   return products;
+}
+
+// Стовпець «Розпродаж»: ціна зі знижкою. Ціна з таблиці Emich стає старою (закресленою) ціною.
+// Знижка діє лише там, де нова ціна менша за звичайну.
+export function applySalePrice(p, salePrice) {
+  let changed = false;
+  for (const v of p.variants) {
+    if (salePrice > 0 && salePrice < v.price) {
+      v.oldPrice = v.price;
+      v.price = salePrice;
+      changed = true;
+    }
+  }
+  if (!changed) return p;
+  const prices = p.variants.map((v) => v.price);
+  p.price = Math.min(...prices);
+  p.priceMax = Math.max(...prices);
+  const cheapest = p.variants.find((v) => v.price === p.price);
+  p.oldPrice = cheapest && cheapest.oldPrice ? cheapest.oldPrice : null;
+  p.sale = !!p.oldPrice;
+  return p;
 }
 
 // ---- «Доповни образ». Стовпець «Комплект» у вкладці «Фото і описи»: однакове слово в рядках = один образ.

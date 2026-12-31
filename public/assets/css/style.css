@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Jost:wght@400;500&family=Inter+Tight:wght@500&family=Cormorant+Garamond:ital@1&display=swap');
 :root {
   --bg: #ffffff;
   --text: #111111;
@@ -11,7 +12,9 @@
   --radius: 2px;
   --container: 1320px;
   --header-h: 72px;
-  --font: "Helvetica Neue", Helvetica, Arial, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font: Jost, "Helvetica Neue", Helvetica, Arial, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-head: "Inter Tight", Jost, "Helvetica Neue", Arial, sans-serif;
+  --font-serif: "Cormorant Garamond", Georgia, serif;
 }
 
 * { box-sizing: border-box; }
@@ -323,3 +326,51 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 .swatch.is-active { outline: 1.5px solid var(--text, #111); outline-offset: 3px; }
 .swatch.is-out { opacity: .45; }
 #look:empty, #related:empty { display: none; }
+
+/* ---------- Шапка і підвал у стилі нової головної ---------- */
+.announce { background: #f4f4f2; color: var(--text); font-size: 12px; letter-spacing: .16em; text-transform: uppercase; padding: 9px 12px; }
+.header { border-bottom-color: #efefef; }
+.header__inner { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); height: 76px; gap: 24px; }
+.header__left { display: flex; align-items: center; gap: 20px; min-width: 0; }
+.header__nav { gap: 24px; font-size: 12.5px; letter-spacing: .12em; white-space: nowrap; }
+.header__nav a { padding: 29px 0; }
+.header__logo img { height: 30px; width: auto; }
+.header__actions { gap: 20px; }
+.icon-btn { font-size: 12.5px; letter-spacing: .1em; }
+.icon-btn .label { display: inline; }
+#cart-btn { position: relative; }
+#cart-btn .cart-count { position: absolute; top: -6px; right: -9px; min-width: 16px; height: 16px; font-size: 10px; padding: 0 4px; }
+.footer { background: #141414; color: #fff; border-top: 0; margin-top: 0; padding: 56px 0 28px; }
+.footer__grid { grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 32px; }
+.footer__brand img { height: 28px; width: auto; margin-bottom: 14px; }
+.footer .note { color: #b3b3b3; font-size: 13px; line-height: 1.6; margin: 0; max-width: 280px; }
+.footer__col summary { list-style: none; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; font-weight: 500; margin-bottom: 12px; pointer-events: none; }
+.footer__col summary::-webkit-details-marker { display: none; }
+.footer__col li { padding: 4px 0; }
+.footer__col a { color: #d1d1d1; font-size: 13px; letter-spacing: .04em; }
+.footer__col a:hover { color: #fff; text-decoration: none; }
+.footer__social { margin-top: 36px; display: flex; gap: 10px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #d1d1d1; }
+.footer__social a:hover { color: #fff; }
+.footer__bottom { color: #b3b3b3; margin-top: 18px; }
+@media (max-width: 1100px) {
+  .header__nav { display: none; }
+  .burger { display: inline-flex; }
+}
+@media (max-width: 860px) {
+  .announce { font-size: 11px; letter-spacing: .1em; padding: 8px; }
+  .header__inner { height: 56px; gap: 12px; }
+  .header__logo img { height: 22px; }
+  .header__actions { gap: 14px; }
+  .icon-btn .label { display: none; }
+  .footer { padding: 24px 0 28px; }
+  .footer__grid { grid-template-columns: 1fr; gap: 0; }
+  .footer__brand { margin-bottom: 8px; }
+  .footer__brand img { height: 22px; margin-bottom: 10px; }
+  .footer .note { margin-bottom: 8px; }
+  .footer__col { border-bottom: 1px solid #444; }
+  .footer__col summary { pointer-events: auto; cursor: pointer; display: flex; justify-content: space-between; padding: 13px 0; margin: 0; font-size: 12px; }
+  .footer__col summary::after { content: "+"; font-weight: 400; }
+  .footer__col[open] summary::after { content: "−"; }
+  .footer__col ul { padding-bottom: 12px; }
+  .footer__social { margin-top: 18px; }
+}

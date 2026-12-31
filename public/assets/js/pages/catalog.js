@@ -16,6 +16,7 @@ function readState() {
     q: (q.get("q") || "").trim(),
     isNew: q.get("new") === "1",
     sale: q.get("sale") === "1",
+    bestseller: q.get("bestseller") === "1",
     inStock: q.get("instock") === "1",
     sort: q.get("sort") || "new",
   };
@@ -30,6 +31,7 @@ function writeState(s) {
   if (s.q) q.set("q", s.q);
   if (s.isNew) q.set("new", "1");
   if (s.sale) q.set("sale", "1");
+  if (s.bestseller) q.set("bestseller", "1");
   if (s.inStock) q.set("instock", "1");
   if (s.sort !== "new") q.set("sort", s.sort);
   const qs = q.toString();
@@ -45,6 +47,7 @@ function filterProducts(s) {
     if (s.size.length && !p.variants.some((v) => v.availability !== "out" && s.size.includes(splitLength(v.size).base))) return false;
     if (s.isNew && !p.isNew) return false;
     if (s.sale && !p.sale) return false;
+    if (s.bestseller && !p.bestseller) return false;
     if (s.inStock && !p.inStock) return false;
     if (words.length) {
       const hay = [p.brand, p.name.uk, p.name.ru, p.type, p.color.uk, p.article].join(" ").toLowerCase();

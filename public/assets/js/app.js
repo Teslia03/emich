@@ -276,17 +276,17 @@ function langSwitchHtml() {
     .join("")}</div>`;
 }
 
-function megaCatalogHtml(products) {
-  const cols = CONFIG.categories
-    .map((c) => {
-      const types = typesOf(products, c.id);
-      return `<div><h4><a href="/catalog?category=${c.id}">${esc(tr(c))}</a></h4><ul>
-        ${types.map((tp) => `<li><a href="/catalog?category=${c.id}&type=${esc(tp.slug)}">${esc(tp.name)}</a></li>`).join("")}
-        <li><a href="/catalog?category=${c.id}">${esc(t("nav.all"))}</a></li></ul></div>`;
-    })
-    .join("");
-  return `<div class="mega"><div class="container mega__inner">${cols}
-    <div><h4>${esc(t("nav.catalog"))}</h4><ul><li><a href="/catalog?new=1">${esc(t("nav.new"))}</a></li><li><a href="/catalog?sale=1">${esc(t("nav.sale"))}</a></li><li><a href="/catalog">${esc(t("nav.all"))}</a></li></ul></div>
+// Підменю категорії: типи товарів цієї категорії (Одяг → Легінси, Бра…)
+function megaTypesHtml(products, catId) {
+  const types = typesOf(products, catId);
+  if (!types.length) return "";
+  const perCol = Math.max(5, Math.ceil(types.length / 3));
+  const cols = [];
+  for (let i = 0; i < types.length; i += perCol) cols.push(types.slice(i, i + perCol));
+  return `<div class="mega"><div class="container mega__inner">${cols
+    .map((col, i) => `<div><h4>${i === 0 ? esc(categoryName(catId)) : "&nbsp;"}</h4><ul>${col.map((tp) => `<li><a href="/catalog?category=${catId}&type=${esc(tp.slug)}">${esc(tp.name)}</a></li>`).join("")}${i === cols.length - 1 ? `<li><a href="/catalog?category=${catId}">${esc(t("nav.all"))}</a></li>` : ""}</ul></div>`)
+    .join("")}
+    <div><h4>${esc(t("nav.catalog"))}</h4><ul><li><a href="/catalog?new=1">${esc(t("nav.new"))}</a></li><li><a href="/catalog?sale=1">${esc(t("nav.sale"))}</a></li><li><a href="/catalog">${esc(t("nav.allProducts"))}</a></li></ul></div>
   </div></div>`;
 }
 
@@ -302,24 +302,25 @@ function megaBrandsHtml(products) {
 
 function renderHeader() {
   const header = document.createElement("div");
+  const cats = CONFIG.categories;
   header.innerHTML = `
   ${tr(CONFIG.announcement) ? `<div class="announce">${esc(tr(CONFIG.announcement))}</div>` : ""}
   <header class="header">
     <div class="container header__inner">
-      <div style="display:flex;align-items:center;gap:20px">
+      <div class="header__left">
         <button class="icon-btn burger" type="button" id="burger" aria-label="${esc(t("header.menu"))}">${ICONS.menu}</button>
         <nav class="header__nav" id="main-nav" aria-label="${esc(t("nav.catalog"))}">
-          <div class="nav-item"><a href="/catalog">${esc(t("nav.catalog"))}</a><div id="mega-catalog"></div></div>
-          <div class="nav-item"><a href="/catalog?new=1">${esc(t("nav.new"))}</a></div>
+          ${cats.map((c) => `<div class="nav-item"><a href="/catalog?category=${c.id}">${esc(tr(c))}</a><div data-mega="${c.id}"></div></div>`).join("")}
           <div class="nav-item"><a href="/brands">${esc(t("nav.brands"))}</a><div id="mega-brands"></div></div>
-          <div class="nav-item"><a class="is-sale" href="/catalog?sale=1">${esc(t("nav.sale"))}</a></div>
+          <div class="nav-item"><a href="/catalog?sale=1">${esc(t("nav.sale"))}</a></div>
+          <div class="nav-item"><a href="/contacts">${esc(t("nav.about"))}</a></div>
         </nav>
       </div>
-      <a class="header__logo" href="/" aria-label="${esc(CONFIG.storeName)}"><img src="/assets/img/logo.svg" alt="${esc(CONFIG.storeName)}"></a>
+      <a class="header__logo" href="/" aria-label="${esc(CONFIG.storeName)}"><img src="/assets/img/logo-black.png" alt="${esc(CONFIG.storeName)}" width="1400" height="248"></a>
       <div class="header__actions">
         ${langSwitchHtml()}
-        <button class="icon-btn" type="button" id="search-btn" aria-label="${esc(t("header.search"))}">${ICONS.search}</button>
-        <button class="icon-btn" type="button" id="cart-btn" aria-label="${esc(t("header.cart"))}">${ICONS.bag}<span class="label">${esc(t("header.cart"))}</span><span class="cart-count" hidden>0</span></button>
+        <button class="icon-btn" type="button" id="search-btn" aria-label="${esc(t("header.search"))}">${ICONS.search}<span class="label">${esc(t("header.search"))}</span></button>
+        <button class="icon-btn" type="button" id="cart-btn" aria-label="${esc(t("header.cart"))}">${ICONS.bag}<span class="cart-count" hidden>0</span></button>
       </div>
     </div>
     <div class="search-panel" id="search-panel"><div class="container">
@@ -369,13 +370,14 @@ function renderHeader() {
   window.addEventListener("storage", (e) => e.key === CART_KEY && renderDrawer());
 
   loadProducts().then((products) => {
-    $("#mega-catalog").innerHTML = megaCatalogHtml(products);
+    $all("[data-mega]").forEach((el) => (el.innerHTML = megaTypesHtml(products, el.dataset.mega)));
     $("#mega-brands").innerHTML = megaBrandsHtml(products);
     $("#mobile-menu-links").innerHTML = `
       <h4>${esc(t("nav.catalog"))}</h4>
       ${CONFIG.categories.map((c) => `<a href="/catalog?category=${c.id}">${esc(tr(c))}</a>`).join("")}
       <a href="/catalog?new=1">${esc(t("nav.new"))}</a>
-      <a href="/catalog?sale=1" style="color:var(--sale)">${esc(t("nav.sale"))}</a>
+      <a href="/catalog?sale=1">${esc(t("nav.sale"))}</a>
+      <a href="/contacts">${esc(t("nav.about"))}</a>
       <h4>${esc(t("nav.brands"))}</h4>
       ${brandsOf(products).map((b) => `<a href="/catalog?brand=${esc(b.slug)}">${esc(b.name)}</a>`).join("")}`;
     renderDrawer();
@@ -387,31 +389,43 @@ function renderFooter() {
   const year = new Date().getFullYear();
   const footer = document.createElement("footer");
   footer.className = "footer";
+  const col = (title, items) => `<details class="footer__col"><summary>${esc(title)}</summary><ul>${items.map((i) => `<li>${i}</li>`).join("")}</ul></details>`;
+  const social = [
+    `<a href="https://www.instagram.com/${esc(c.instagram)}" target="_blank" rel="noopener">Instagram</a>`,
+    c.telegram ? `<a href="https://t.me/${esc(c.telegram)}" target="_blank" rel="noopener">Telegram</a>` : "",
+    c.tiktok ? `<a href="https://www.tiktok.com/@${esc(c.tiktok)}" target="_blank" rel="noopener">TikTok</a>` : "",
+  ].filter(Boolean);
   footer.innerHTML = `<div class="container">
     <div class="footer__grid">
-      <div><img src="/assets/img/logo.svg" alt="${esc(CONFIG.storeName)}">
-        <p class="note">${esc(tr(CONFIG.announcement))}</p>
-        <p><a href="tel:${esc(c.phone.replace(/[^+\d]/g, ""))}">${esc(c.phone)}</a><br><a href="mailto:${esc(c.email)}">${esc(c.email)}</a></p>
+      <div class="footer__brand"><a href="/" aria-label="${esc(CONFIG.storeName)}"><img src="/assets/img/logo-white.png" alt="${esc(CONFIG.storeName)}" width="1400" height="248"></a>
+        <p class="note">${esc(t("footer.tagline"))}</p>
       </div>
-      <div><h4>${esc(t("footer.shop"))}</h4><ul>
-        ${CONFIG.categories.map((cat) => `<li><a href="/catalog?category=${cat.id}">${esc(tr(cat))}</a></li>`).join("")}
-        <li><a href="/catalog?new=1">${esc(t("nav.new"))}</a></li><li><a href="/brands">${esc(t("nav.brands"))}</a></li>
-      </ul></div>
-      <div><h4>${esc(t("footer.help"))}</h4><ul>
-        <li><a href="/delivery">${esc(t("footer.delivery"))}</a></li>
-        <li><a href="/returns">${esc(t("footer.returns"))}</a></li>
-        <li><a href="/oferta">${esc(t("footer.oferta"))}</a></li>
-        <li><a href="/privacy">${esc(t("footer.privacy"))}</a></li>
-        <li><a href="/contacts">${esc(t("footer.contacts"))}</a></li>
-      </ul></div>
-      <div><h4>${esc(t("footer.follow"))}</h4><ul>
-        <li><a href="https://www.instagram.com/${esc(c.instagram)}" target="_blank" rel="noopener">Instagram @${esc(c.instagram)}</a></li>
-        ${c.telegram ? `<li><a href="https://t.me/${esc(c.telegram)}" target="_blank" rel="noopener">Telegram</a></li>` : ""}
-      </ul></div>
+      ${col(t("footer.buyers"), [
+        `<a href="/delivery">${esc(t("footer.delivery"))}</a>`,
+        `<a href="/returns">${esc(t("footer.returns"))}</a>`,
+        `<a href="/oferta">${esc(t("footer.oferta"))}</a>`,
+        `<a href="/privacy">${esc(t("footer.privacy"))}</a>`,
+      ])}
+      ${col(t("footer.shop"), [
+        ...CONFIG.categories.map((cat) => `<a href="/catalog?category=${cat.id}">${esc(tr(cat))}</a>`),
+        `<a href="/brands">${esc(t("nav.brands"))}</a>`,
+        `<a href="/catalog?sale=1">${esc(t("nav.sale"))}</a>`,
+      ])}
+      ${col(t("footer.contacts"), [
+        `<a href="tel:${esc(c.phone.replace(/[^+\d]/g, ""))}">${esc(c.phone)}</a>`,
+        `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>`,
+        `<a href="/contacts">${esc(t("nav.about"))}</a>`,
+      ])}
     </div>
+    <div class="footer__social">${social.join('<span aria-hidden="true">·</span>')}</div>
     <div class="footer__bottom"><span>© ${year} ${esc(CONFIG.storeName)}. ${esc(t("footer.rights"))}</span></div>
   </div>`;
   document.body.appendChild(footer);
+  // На комп'ютері колонки завжди відкриті, на телефоні відкриваються натисканням
+  const wide = window.matchMedia("(min-width: 861px)");
+  const sync = () => footer.querySelectorAll("details").forEach((d) => (d.open = wide.matches));
+  sync();
+  wide.addEventListener?.("change", sync);
 }
 
 renderHeader();
