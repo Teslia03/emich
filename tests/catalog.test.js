@@ -252,3 +252,25 @@ test("bestseller mark and sale price from «Фото і описи»", async () 
   assert.equal(cocoa.sale, false); // «знижка» більша за ціну не діє
   assert.equal(cocoa.bestseller, undefined);
 });
+
+test("home tab: slides, stories, looks and instagram from «Головна»", async () => {
+  const { parseHome, productIdFrom } = await import("../public/assets/js/catalog-core.js");
+  const csv = [
+    "Блок,Фото,Заголовок,Підпис,Кнопка,Посилання,Товари",
+    "Слайд,https://x.test/a.jpg,Нова колекція,Підпис,Дивитися,https://emich.pages.dev/catalog?brand=alo,",
+    "Сторіс,https://x.test/1.jpg https://x.test/2.jpg,Відгуки,,,,",
+    "Образ,https://x.test/look.jpg,,,,,\"https://emich.pages.dev/product?id=alo-aspire-tank-navy, skims-bra\"",
+    "Instagram,https://x.test/i1.jpg,,,,,",
+    "Слайд,,Без фото,,,,",
+    "Щось,https://x.test/z.jpg,,,,,",
+    "Сторіс,https://x.test/3.jpg,Погано,,,javascript:alert(1),",
+  ].join("\n");
+  const h = parseHome(csv);
+  assert.equal(h.slides.length, 1);
+  assert.equal(h.slides[0].link, "/catalog?brand=alo");
+  assert.deepEqual(h.stories[0].photos, ["https://x.test/1.jpg", "https://x.test/2.jpg"]);
+  assert.equal(h.stories[1].link, "");
+  assert.deepEqual(h.looks[0].products, ["alo-aspire-tank-navy", "skims-bra"]);
+  assert.equal(h.instagram.length, 1);
+  assert.equal(productIdFrom("/product?id=a-b"), "a-b");
+});

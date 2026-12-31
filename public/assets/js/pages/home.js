@@ -3,7 +3,13 @@
 import { CONFIG, t, tr, esc, $, $all, loadProducts, brandsOf, money, productUrl, PLACEHOLDER } from "../app.js";
 import { slugify, colorSwatch, colorSiblings } from "../catalog-core.js";
 
-const products = await loadProducts();
+// Вміст із вкладки «Головна» таблиці (слайди, сторіс, образи, Instagram). Без неї — запасні варіанти.
+const fetchHome = () =>
+  fetch("/api/home", { headers: { accept: "application/json" } })
+    .then((r) => (r.ok && (r.headers.get("content-type") || "").includes("json") ? r.json() : null))
+    .catch(() => null);
+const [products, homeData] = await Promise.all([loadProducts(), fetchHome()]);
+const HOME = { slides: [], stories: [], looks: [], instagram: [], ...(homeData || {}) };
 const insta = CONFIG.contacts.instagram;
 const instaUrl = `https://www.instagram.com/${encodeURIComponent(insta)}`;
 const withImg = products.filter((p) => p.images.length);
@@ -53,7 +59,8 @@ const brands = brandsOf(products);
 const brandImg = (slug) => (live.find((p) => p.brandSlug === slug) || withImg.find((p) => p.brandSlug === slug) || {}).images?.[0];
 const freshList = products.filter((p) => p.isNew && p.available);
 const newest = freshList.length ? freshList : live.slice().reverse();
-const stories = [
+const ownStories = HOME.stories.map((s, i) => ({ label: s.title, src: s.photos[0], photos: s.photos, href: s.link || "#", ext: /^https?:/.test(s.link), main: true, own: i }));
+const stories = ownStories.length ? [...ownStories, ...brands.map((b) => ({ label: b.name, href: `/catalog?brand=${b.slug}`, src: brandImg(b.slug) }))] : [
   { label: t("nav.new"), href: freshList.length ? "/catalog?new=1" : "#new-arrivals", src: newest[0]?.images[0], main: true },
   { label: t("home.reviews"), href: instaUrl, src: live[7]?.images[1] || live[7]?.images[0], main: true, ext: true },
   { label: t("home.howWorn"), href: "#looks", src: live[3]?.images[1] || live[3]?.images[0], main: true },
@@ -61,7 +68,7 @@ const stories = [
 ];
 $("#stories").innerHTML = `<div class="stories__row">${stories
   .map(
-    (s) => `<a class="story${s.main ? " story--main" : ""}" href="${esc(s.href)}"${s.ext ? ' target="_blank" rel="noopener"' : ""}>
+    (s) => `<a class="story${s.main ? " story--main" : ""}" href="${esc(s.href)}"${s.ext ? ' target="_blank" rel="noopener"' : ""}${s.own != null && (s.photos.length > 1 || s.href === "#") ? ` data-story="${s.own}"` : ""}>
       <span class="story__ring">${img(s.src)}</span><span class="story__label">${esc(s.label)}</span></a>`,
   )
   .join("")}</div>`;
@@ -73,10 +80,12 @@ const heroPicks = (list) => {
   const u = uniqueModels(list);
   return [...u.filter((p) => !HERO_LAST.test(`${p.name.uk} ${p.typeSlug || ""}`)), ...u.filter((p) => HERO_LAST.test(`${p.name.uk} ${p.typeSlug || ""}`))];
 };
-const slides = (CONFIG.heroSlides || [])
+const slides = (HOME.slides.length
+  ? HOME.slides.map((s) => ({ image: s.photos.slice(0, 3), title: s.title, caption: s.caption, button: s.button, link: s.link || "/catalog" }))
+  : CONFIG.heroSlides || [])
   .map((s) => {
     const pics = s.image
-      ? [s.image]
+      ? [].concat(s.image)
       : heroPicks(live.filter((p) => p.brand.toLowerCase() === String(s.brand || "").toLowerCase() && p.images.length > 1))
           .slice(0, 3)
           .map((p) => p.images[1]);
@@ -91,7 +100,7 @@ if (slides.length) {
         <a class="hero2__media hero2__media--${s.pics.length}" href="${esc(s.link)}" tabindex="-1" aria-hidden="true">${s.pics
           .map((src, k) => img(src, "", k === 0 && i === 0 ? ' fetchpriority="high"' : ""))
           .join("")}</a>
-        <a class="hero2__btn" href="${esc(s.link)}">${esc(tr(s.button))}</a>
+        ${tr(s.button) ? `<a class="hero2__btn" href="${esc(s.link)}">${esc(tr(s.button))}</a>` : ""}
       </div>`,
     )
     .join("")}</div>
@@ -194,9 +203,12 @@ if (sale.length) {
 
 /* ---------- Як носять ---------- */
 // Із налаштувань (CONFIG.looks: фото образу і id речей). Поки образів немає, показуємо фото товарів на моделі.
-const looks = (CONFIG.looks || [])
-  .map((l) => ({ image: l.image, x: l.x, y: l.y, items: (l.products || []).map((id) => products.find((p) => p.id === id)).filter(Boolean) }))
-  .filter((l) => l.image && l.items.length);
+const byId = (id) => products.find((p) => p.id === id);
+const looks = HOME.looks.length
+  ? HOME.looks.map((l) => ({ image: l.photos[0], link: l.link, items: l.products.map(byId).filter(Boolean) }))
+  : (CONFIG.looks || [])
+      .map((l) => ({ image: l.image, x: l.x, y: l.y, items: (l.products || []).map(byId).filter(Boolean) }))
+      .filter((l) => l.image && l.items.length);
 if (!looks.length) {
   const perBrand = new Map();
   for (const p of uniqueModels(live.filter((x) => x.images.length > 2))) {
@@ -215,9 +227,10 @@ if (looks.length) {
         const p = l.items[0];
         const [x, y] = [l.x ?? DOTS[i % DOTS.length][0], l.y ?? DOTS[i % DOTS.length][1]];
         const n = l.items.length;
-        return `<div class="hlook"><a class="hlook__media" href="${productUrl(p)}">${img(l.image, "")}
-          <span class="hlook__dot" style="left:${x}%;top:${y}%"></span>
-          <span class="hlook__count">${esc(n === 1 ? t("home.lookCount1") : t("home.lookCountN", { n }))}</span></a>
+        const href = p ? productUrl(p) : l.link || instaUrl;
+        return `<div class="hlook"><a class="hlook__media" href="${esc(href)}"${!p && /^https?:/.test(href) ? ' target="_blank" rel="noopener"' : ""}>${img(l.image, "")}
+          ${p ? `<span class="hlook__dot" style="left:${x}%;top:${y}%"></span>
+          <span class="hlook__count">${esc(n === 1 ? t("home.lookCount1") : t("home.lookCountN", { n }))}</span>` : ""}</a>
           ${l.items
             .map((q) => `<a class="hlook__item" href="${productUrl(q)}">${img(q.images[0], "")}<span>${esc(q.brand.toUpperCase())} · ${esc(name(q))}<br><b>${money(q.price)}</b></span></a>`)
             .join("")}</div>`;
@@ -235,7 +248,7 @@ if (newList.length) rowSection($("#new-arrivals"), { title: t("home.newTitle"), 
 else $("#new-arrivals").remove();
 
 /* ---------- Instagram ---------- */
-const instaPics = (CONFIG.instagramPhotos || []).filter(Boolean).slice(0, 6);
+const instaPics = (HOME.instagram.length ? HOME.instagram.flatMap((r) => r.photos) : CONFIG.instagramPhotos || []).filter(Boolean).slice(0, 6);
 const instaFill = instaPics.length
   ? instaPics
   : uniqueModels(live.slice(20))
@@ -256,4 +269,66 @@ document.addEventListener("click", (e) => {
   if (!b) return;
   const row = document.getElementById(b.dataset.scroll);
   if (row) row.scrollBy({ left: Number(b.dataset.dir) * row.clientWidth * 0.8, behavior: "smooth" });
+});
+
+/* ---------- Перегляд сторіс ---------- */
+// Сторіс із таблиці з кількома фото відкриваються на весь екран, як в Instagram: тап праворуч — далі, ліворуч — назад.
+let sv = null;
+function closeStory() {
+  if (!sv) return;
+  clearTimeout(sv.timer);
+  sv.el.remove();
+  document.removeEventListener("keydown", sv.onKey);
+  document.body.style.overflow = "";
+  sv = null;
+}
+function showFrame(k) {
+  const st = HOME.stories[sv.i];
+  if (k < 0) k = 0;
+  if (k >= st.photos.length) return closeStory();
+  sv.k = k;
+  clearTimeout(sv.timer);
+  sv.el.querySelector(".sv__img").src = st.photos[k];
+  sv.el.querySelectorAll(".sv__bar i").forEach((b, j) => {
+    b.style.transition = "none";
+    b.style.width = j < k ? "100%" : "0";
+    if (j === k) requestAnimationFrame(() => requestAnimationFrame(() => { b.style.transition = "width 5s linear"; b.style.width = "100%"; }));
+  });
+  sv.timer = setTimeout(() => showFrame(k + 1), 5000);
+}
+function openStory(i) {
+  closeStory();
+  const st = HOME.stories[i];
+  const el = document.createElement("div");
+  el.className = "sv";
+  el.setAttribute("role", "dialog");
+  el.setAttribute("aria-label", st.title || "Сторіс");
+  el.innerHTML = `<div class="sv__box">
+    <div class="sv__bars">${st.photos.map(() => '<span class="sv__bar"><i></i></span>').join("")}</div>
+    <div class="sv__top"><span class="sv__title">${esc(st.title)}</span><button type="button" class="sv__close" aria-label="${esc(t("common.close") || "Закрити")}">×</button></div>
+    <img class="sv__img" alt="">
+    <button type="button" class="sv__prev" aria-label="${esc(t("home.prev"))}"></button><button type="button" class="sv__next" aria-label="${esc(t("home.next"))}"></button>
+    ${st.link ? `<a class="sv__cta" href="${esc(st.link)}"${/^https?:/.test(st.link) ? ' target="_blank" rel="noopener"' : ""}>${esc(st.button || t("home.storyMore"))}</a>` : ""}
+  </div>`;
+  document.body.append(el);
+  document.body.style.overflow = "hidden";
+  const onKey = (e) => {
+    if (e.key === "Escape") closeStory();
+    else if (e.key === "ArrowRight") showFrame(sv.k + 1);
+    else if (e.key === "ArrowLeft") showFrame(sv.k - 1);
+  };
+  sv = { el, i, k: 0, timer: 0, onKey };
+  document.addEventListener("keydown", onKey);
+  el.addEventListener("click", (e) => {
+    if (e.target === el || e.target.closest(".sv__close")) closeStory();
+    else if (e.target.closest(".sv__next")) showFrame(sv.k + 1);
+    else if (e.target.closest(".sv__prev")) showFrame(sv.k - 1);
+  });
+  showFrame(0);
+}
+document.addEventListener("click", (e) => {
+  const a = e.target.closest("[data-story]");
+  if (!a) return;
+  e.preventDefault();
+  openStory(Number(a.dataset.story));
 });

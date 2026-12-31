@@ -526,3 +526,54 @@ export function completeLook(products, product, limit = 4) {
   for (const { x } of scored) if (picked.length < limit && !picked.includes(x)) picked.push(x);
   return { items: picked, byKit: false };
 }
+
+// ---- Вкладка «Головна»: власник сам керує слайдами, сторіс, образами «Як носять» і фото Instagram.
+// Стовпці: Блок (Слайд / Сторіс / Образ / Instagram), Фото, Заголовок, Підпис, Кнопка, Посилання, Товари.
+// Порядок на сайті — порядок рядків. Порожній рядок або рядок без фото пропускається.
+const HOME_BLOCKS = [
+  ["slides", /^(слайд|слайди|слайдер|банер|slide)/],
+  ["stories", /^(сторіс|сторис|хайлайт|highlight|stor)/],
+  ["looks", /^(образ|як носять|look)/],
+  ["instagram", /^(instagram|інстаграм|инстаграм|інста|инста)/],
+];
+// Посилання на товар з сайту (…/product?id=…) або сам id.
+export function productIdFrom(v) {
+  const s = String(v || "").trim();
+  if (!s) return "";
+  const m = s.match(/[?&]id=([^&#\s]+)/);
+  return decodeURIComponent(m ? m[1] : s).trim();
+}
+// Посилання на сайт залишаємо відносним, щоб не прив'язуватися до домену; зовнішні — як є (тільки http/https).
+function homeLink(v) {
+  const s = String(v || "").trim();
+  if (!s) return "";
+  if (s.startsWith("/")) return s;
+  const m = s.match(/^https?:\/\/(?:www\.)?(?:emich\.pages\.dev|emichstore\.com\.ua|[\w-]+\.emich\.pages\.dev)(\/[^\s]*)?$/i);
+  if (m) return m[1] || "/";
+  return /^https?:\/\//i.test(s) ? s : "";
+}
+export function parseHome(csvText) {
+  const out = { slides: [], stories: [], looks: [], instagram: [] };
+  const rows = parseCSV(csvText);
+  if (!rows.length) return out;
+  const head = rows[0].map(normHeader);
+  const col = (names) => head.findIndex((h) => names.includes(h));
+  const iBlock = col(["блок", "block", "розділ"]);
+  const iPhoto = col(["фото", "photo", "фото (посилання)"]);
+  const iTitle = col(["заголовок", "назва", "title"]);
+  const iCap = col(["підпис", "подпись", "caption"]);
+  const iBtn = col(["кнопка", "button"]);
+  const iLink = col(["посилання", "ссылка", "link"]);
+  const iItems = col(["товари", "товары", "products"]);
+  if (iBlock < 0 || iPhoto < 0) return out;
+  const cell = (r, i) => (i < 0 ? "" : String(r[i] ?? "").trim());
+  for (const r of rows.slice(1)) {
+    const kind = (HOME_BLOCKS.find(([, re]) => re.test(cell(r, iBlock).toLowerCase())) || [])[0];
+    const photos = splitImages(cell(r, iPhoto));
+    if (!kind || !photos.length) continue;
+    const item = { photos, title: cell(r, iTitle), caption: cell(r, iCap), button: cell(r, iBtn), link: homeLink(cell(r, iLink)) };
+    if (kind === "looks") item.products = cell(r, iItems).split(/[\s,;]+/).map(productIdFrom).filter(Boolean);
+    out[kind].push(item);
+  }
+  return out;
+}
