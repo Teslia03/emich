@@ -1,4 +1,4 @@
-import { colorSiblings, colorSwatch, completeLook } from "../catalog-core.js";
+import { colorSiblings, colorSwatch, completeLook, splitLength, LENGTHS } from "../catalog-core.js";
 import { CONFIG, t, tr, esc, $, $all, loadProducts, cardHtml, priceHtml, categoryName, addToCart, openCart, getCart, maxQty, PLACEHOLDER } from "../app.js";
 
 const id = new URLSearchParams(location.search).get("id");
@@ -48,8 +48,13 @@ function render() {
   $("#crumbs").innerHTML = `<a href="/">Emich</a> / <a href="/catalog?category=${esc(p.category)}">${esc(categoryName(p.category))}</a> / <a href="/catalog?brand=${esc(p.brandSlug)}">${esc(p.brand)}</a>`;
 
   const images = p.images.length ? p.images : [PLACEHOLDER];
-  const single = p.variants.length === 1;
-  let selected = single && p.variants[0].availability !== "out" ? p.variants[0] : null;
+  // Штани з довжиною (Short, Regular, Long): спершу обирають довжину, під нею розміри цієї довжини.
+  const lengths = LENGTHS.filter((l) => p.variants.some((v) => splitLength(v.size).length === l));
+  const lengthAvailable = (l) => p.variants.some((v) => splitLength(v.size).length === l && v.availability !== "out");
+  let length = lengths.length ? (lengths.find((l) => l === "Regular" && lengthAvailable(l)) || lengths.find(lengthAvailable) || lengths[0]) : "";
+  const shown = () => p.variants.filter((v) => !length || splitLength(v.size).length === length);
+  const single = shown().length === 1;
+  let selected = single && shown()[0].availability !== "out" ? shown()[0] : null;
 
   $("#product").innerHTML = `<div class="product">
     <div class="gallery">${images.map((src, i) => `<img src="${esc(src)}" alt="${esc(name)} ${i + 1}" ${i > 1 ? 'loading="lazy"' : ""}>`).join("")}</div>
@@ -58,15 +63,13 @@ function render() {
       <h1 class="product__name">${esc(name)}</h1>
       <div id="price">${priceHtml(p, selected)}</div>
       ${colorsHtml()}
+      ${lengths.length ? `<div class="product__label"><span>${esc(t("product.length"))}</span></div>
+      <div class="sizes" role="radiogroup" aria-label="${esc(t("product.length"))}">
+        ${lengths.map((l) => `<button type="button" role="radio" aria-checked="${l === length}" class="size-btn length-btn ${l === length ? "is-active" : ""} ${lengthAvailable(l) ? "" : "is-out"}" data-length="${esc(l)}">${esc(l)}</button>`).join("")}
+      </div>` : ""}
       <div class="product__label"><span>${esc(t("product.size"))}</span></div>
-      <div class="sizes" role="radiogroup" aria-label="${esc(t("product.size"))}">
-        ${p.variants
-          .map(
-            (v) => `<button type="button" role="radio" aria-checked="${selected === v}" class="size-btn ${v.availability === "out" ? "is-out" : ""} ${v.availability === "preorder" ? "is-pre" : ""} ${selected === v ? "is-active" : ""}"
-              data-size="${esc(v.size)}" ${v.availability === "out" ? "disabled" : ""} title="${esc(stockNote(v).text)}">${esc(v.size)}</button>`,
-          )
-          .join("")}
-      </div>
+      <div class="sizes" id="sizes" role="radiogroup" aria-label="${esc(t("product.size"))}"></div>
+      ${tr(p.fit) ? `<p class="fit-note"><b>${esc(t("product.fit"))}:</b> ${esc(tr(p.fit))}</p>` : ""}
       <div class="stock-note" id="stock-note"></div>
       <button class="btn btn--block" type="button" id="add" ${p.available ? "" : "disabled"}>${esc(p.available ? t("product.addToCart") : t("product.outOfStock"))}</button>
       ${p.available ? `<button class="btn btn--light btn--block btn--buy-now" type="button" id="buy-now">${esc(t("product.buyNow"))}</button>` : ""}
@@ -96,13 +99,35 @@ function render() {
   };
   showNote();
 
-  $all(".size-btn").forEach((b) =>
+  const renderSizes = () => {
+    $("#sizes").innerHTML = shown()
+      .map(
+        (v) => `<button type="button" role="radio" aria-checked="${selected === v}" class="size-btn ${v.availability === "out" ? "is-out" : ""} ${v.availability === "preorder" ? "is-pre" : ""} ${selected === v ? "is-active" : ""}"
+          data-size="${esc(v.size)}" ${v.availability === "out" ? "disabled" : ""} title="${esc(stockNote(v).text)}">${esc(splitLength(v.size).base)}</button>`,
+      )
+      .join("");
+    $all("#sizes .size-btn").forEach((b) =>
+      b.addEventListener("click", () => {
+        selected = p.variants.find((v) => v.size === b.dataset.size);
+        $all("#sizes .size-btn").forEach((x) => {
+          x.classList.toggle("is-active", x === b);
+          x.setAttribute("aria-checked", x === b);
+        });
+        showNote();
+      }),
+    );
+  };
+  renderSizes();
+  $all(".length-btn").forEach((b) =>
     b.addEventListener("click", () => {
-      selected = p.variants.find((v) => v.size === b.dataset.size);
-      $all(".size-btn").forEach((x) => {
+      length = b.dataset.length;
+      $all(".length-btn").forEach((x) => {
         x.classList.toggle("is-active", x === b);
         x.setAttribute("aria-checked", x === b);
       });
+      const list = shown();
+      selected = list.length === 1 && list[0].availability !== "out" ? list[0] : null;
+      renderSizes();
       showNote();
     }),
   );

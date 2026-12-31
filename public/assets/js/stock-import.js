@@ -163,6 +163,8 @@ const sizeRank = (s) => {
   return Number.isFinite(n) ? 100 + n : 1000;
 };
 
+const lengthRank = (s) => ["short", "regular", "long"].indexOf((String(s).match(/\/\s*(\w+)$/) || [])[1]?.toLowerCase());
+
 export function stockToCatalog(items) {
   const groups = new Map();
   const report = { noPrice: [], qtyNoPrice: [], marks: [], unknownType: [], merged: [], priceConflicts: [], supplierOnly: [] };
@@ -173,7 +175,11 @@ export function stockToCatalog(items) {
     // Рядок-заголовок розділу («ТОПИ МАЙКИ ФУТБОЛКИ»): немає ні розміру, ні кількості, ні ціни.
     if (![it.size, it.qty, it.price].some((v) => String(v ?? "").trim() !== "")) continue;
     const { model: m0, color } = splitName(rawName);
-    const { brand, model } = brandOf(brandIn, m0);
+    const { brand, model: m1 } = brandOf(brandIn, m0);
+    // «Suit Up Trouser (Regular)» і «(Long)» одного кольору = одна картка, довжина йде разом із розміром: «XS / Regular».
+    const lm = m1.match(/^(.*\S)\s*\((short|regular|long)\)$/i);
+    const model = lm ? lm[1] : m1;
+    const length = lm ? lm[2][0].toUpperCase() + lm[2].slice(1).toLowerCase() : "";
     const supplier = isSupplier(it.source);
     const key = matchKey(brand, model, color);
     let g = groups.get(key);
@@ -188,7 +194,8 @@ export function stockToCatalog(items) {
     const qty = !q || q === "-" ? 0 : num(q) || 0;
     const price = num(it.price) || null;
     if (price) (supplier ? g.supPrices : g.ownPrices).add(price);
-    const size = normSize(it.size);
+    const size = length ? `${normSize(it.size)} / ${length}` : normSize(it.size);
+    if (length) g.lengths = true;
     const s = g.sizes.get(size);
     if (!s) g.sizes.set(size, { size, qty, price, own: !supplier && !!price });
     else {
@@ -209,7 +216,8 @@ export function stockToCatalog(items) {
   for (const g of groups.values()) {
     const list = [...g.sizes.values()];
     // У спільній картці розміри з двох таблиць ідуть по порядку: XXS, XS, S, M, L…
-    if (g.own && g.sup) list.sort((a, b) => sizeRank(a.size) - sizeRank(b.size));
+    if (g.lengths) list.sort((a, b) => lengthRank(a.size) - lengthRank(b.size) || sizeRank(a.size.replace(/\s+\/\s+\w+$/, "")) - sizeRank(b.size.replace(/\s+\/\s+\w+$/, "")));
+    else if (g.own && g.sup) list.sort((a, b) => sizeRank(a.size) - sizeRank(b.size));
     const priced = list.filter((r) => r.price);
     if (!priced.length) {
       report.noPrice.push(g.raw + (list.some((r) => r.qty > 0) ? " (є кількість)" : ""));

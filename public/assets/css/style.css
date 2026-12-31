@@ -188,6 +188,8 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 .size-btn:hover { border-color: var(--text); }
 .size-btn.is-active { border-color: var(--text); background: var(--text); color: #fff; }
 .size-btn.is-out { color: #b9b4ae; text-decoration: line-through; cursor: not-allowed; }
+.length-btn.is-out { cursor: pointer; }
+.fit-note { margin: 12px 0 0; font-size: 14px; line-height: 1.5; }
 .size-btn.is-pre::after { content: ""; position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); }
 .stock-note { font-size: 13px; margin: 12px 0 20px; min-height: 20px; }
 .stock-note.is-ok { color: var(--ok); }

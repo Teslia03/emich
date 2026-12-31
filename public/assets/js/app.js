@@ -1,5 +1,5 @@
 // Спільний код для всіх сторінок: мова, шапка, підвал, кошик, завантаження товарів.
-import { buildProducts, findVariant, compareSizes, CATEGORIES } from "./catalog-core.js";
+import { buildProducts, findVariant, compareSizes, splitLength, CATEGORIES } from "./catalog-core.js";
 
 export const CONFIG = window.EMICH_CONFIG;
 CONFIG.categories = CATEGORIES;
@@ -106,7 +106,7 @@ export function typesOf(products, category) {
 
 export function sizesOf(products) {
   const set = new Set();
-  for (const p of products) for (const v of p.variants) if (v.availability !== "out") set.add(v.size);
+  for (const p of products) for (const v of p.variants) if (v.availability !== "out") set.add(splitLength(v.size).base);
   return Array.from(set).sort(compareSizes);
 }
 
@@ -124,7 +124,7 @@ export function cardHtml(p) {
   if (p.sale) badges.push(`<span class="badge badge--sale">−${Math.round((1 - p.price / p.oldPrice) * 100)}%</span>`);
   if (p.isNew) badges.push(`<span class="badge">${esc(t("product.new"))}</span>`);
   if (p.preorder) badges.push(`<span class="badge badge--pre">${esc(t("product.preorder"))}</span>`);
-  const sizes = p.variants.filter((v) => v.availability !== "out").map((v) => v.size);
+  const sizes = [...new Set(p.variants.filter((v) => v.availability !== "out").map((v) => splitLength(v.size).base))].sort(compareSizes);
   return `<a class="card" href="${productUrl(p)}">
     <div class="card__media">
       <div class="badges">${badges.join("")}</div>

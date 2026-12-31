@@ -1,3 +1,4 @@
+import { splitLength } from "../catalog-core.js";
 import { CONFIG, t, tr, esc, $, $all, loadProducts, cardHtml, brandsOf, typesOf, sizesOf, categoryName } from "../app.js";
 
 const PAGE_SIZE = 24;
@@ -41,7 +42,7 @@ function filterProducts(s) {
     if (s.category && p.category !== s.category) return false;
     if (s.brand.length && !s.brand.includes(p.brandSlug)) return false;
     if (s.type.length && !s.type.includes(p.typeSlug)) return false;
-    if (s.size.length && !p.variants.some((v) => v.availability !== "out" && s.size.includes(v.size))) return false;
+    if (s.size.length && !p.variants.some((v) => v.availability !== "out" && s.size.includes(splitLength(v.size).base))) return false;
     if (s.isNew && !p.isNew) return false;
     if (s.sale && !p.sale) return false;
     if (s.inStock && !p.inStock) return false;

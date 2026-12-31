@@ -176,9 +176,21 @@ export function sizeSortKey(size) {
   return [2, 0, s];
 }
 
+// Довжина штанів у розмірі: «XS / Regular». Розмір і довжина показуються на сайті окремо.
+export const LENGTHS = ["Short", "Regular", "Long"];
+export function splitLength(size) {
+  const m = String(size || "").match(/^(.*\S)\s*\/\s*(short|regular|long)$/i);
+  if (!m) return { base: String(size || ""), length: "" };
+  const length = LENGTHS.find((l) => l.toLowerCase() === m[2].toLowerCase());
+  return { base: m[1], length };
+}
+
 export function compareSizes(a, b) {
-  const ka = sizeSortKey(a);
-  const kb = sizeSortKey(b);
+  const la = splitLength(a);
+  const lb = splitLength(b);
+  if (la.length !== lb.length) return LENGTHS.indexOf(la.length) - LENGTHS.indexOf(lb.length);
+  const ka = sizeSortKey(la.base);
+  const kb = sizeSortKey(lb.base);
   for (let i = 0; i < 3; i++) {
     if (ka[i] < kb[i]) return -1;
     if (ka[i] > kb[i]) return 1;
@@ -361,6 +373,7 @@ export function parseMedia(csvText) {
   const iDesc = col(["опис", "описание", "description"]);
   const iChart = col(["розмірна сітка", "размерная сетка", "сітка", "size chart"]);
   const iKit = col(["комплект", "комплекти", "комплекты", "образ", "kit", "set"]);
+  const iFit = col(["посадка", "fit"]);
   const iPhotos = head.map((h, i) => (/^(фото|photo)\s*\d*$/.test(h) ? i : -1)).filter((i) => i >= 0);
   if (iBrand < 0 || iName < 0) return media;
   const cell = (r, i) => (i < 0 ? "" : String(r[i] ?? "").trim());
@@ -370,7 +383,7 @@ export function parseMedia(csvText) {
     if (!brand || !name) continue;
     const images = [];
     for (const i of iPhotos) for (const img of splitImages(cell(r, i))) if (!images.includes(img)) images.push(img);
-    media.set(matchKey(brand, name, cell(r, iColor)), { images, description: cell(r, iDesc), chart: cell(r, iChart), kits: splitKits(cell(r, iKit)) });
+    media.set(matchKey(brand, name, cell(r, iColor)), { images, description: cell(r, iDesc), chart: cell(r, iChart), kits: splitKits(cell(r, iKit)), fit: cell(r, iFit) });
   }
   return media;
 }
@@ -406,6 +419,7 @@ export function applyMedia(products, media, charts) {
       if (m.images.length) p.images = m.images.slice();
       if (m.description) p.description = { uk: m.description, ru: m.description };
       if (m.kits && m.kits.length) p.kits = m.kits.slice();
+      if (m.fit) p.fit = { uk: m.fit, ru: m.fit };
     }
     const chartName = String((m && m.chart) || p.brand || "").toLowerCase();
     const chart = charts && (charts[chartName] || charts[String(p.brand || "").toLowerCase()]);
