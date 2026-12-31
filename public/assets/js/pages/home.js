@@ -67,11 +67,17 @@ $("#stories").innerHTML = `<div class="stories__row">${stories
   .join("")}</div>`;
 
 /* ---------- Слайдер ---------- */
+// Для банера беремо одяг на моделі: білизну й утяжку ставимо в кінець, бо їх фото часто без моделі.
+const HERO_LAST = /\b(bra|бра|bralette|thong|brief|panty|sculpt|shapewear)\b/i;
+const heroPicks = (list) => {
+  const u = uniqueModels(list);
+  return [...u.filter((p) => !HERO_LAST.test(`${p.name.uk} ${p.typeSlug || ""}`)), ...u.filter((p) => HERO_LAST.test(`${p.name.uk} ${p.typeSlug || ""}`))];
+};
 const slides = (CONFIG.heroSlides || [])
   .map((s) => {
     const pics = s.image
       ? [s.image]
-      : uniqueModels(live.filter((p) => p.brand.toLowerCase() === String(s.brand || "").toLowerCase() && p.images.length > 1))
+      : heroPicks(live.filter((p) => p.brand.toLowerCase() === String(s.brand || "").toLowerCase() && p.images.length > 1))
           .slice(0, 3)
           .map((p) => p.images[1]);
     return { ...s, pics };
