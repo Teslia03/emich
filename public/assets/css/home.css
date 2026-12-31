@@ -1,6 +1,6 @@
 /* Головна сторінка (набросок у стилі Alo): білий фон, великі заголовки Inter Tight, підписи Cormorant Garamond. */
 .home { --ph: #e6e4df; --ink: #141414; --mute: #5e5e5e; --hair: #efefef; }
-.home .container { max-width: 1320px; padding: 0 40px; }
+.home .container { max-width: 1320px; padding-left: 40px; padding-right: 40px; }
 .home img { background: var(--ph); }
 
 /* Заголовки секцій */
@@ -113,7 +113,7 @@
 .hlook__item:hover { border-color: var(--ink); }
 
 /* Instagram */
-.hinsta { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; }
+.hinsta { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; max-width: 1320px; margin: 0 auto; padding: 0 40px; box-sizing: border-box; }
 .hinsta a { aspect-ratio: 4 / 5; overflow: hidden; display: block; }
 .hinsta img { width: 100%; height: 100%; object-fit: cover; transition: opacity .3s; }
 .hinsta a:hover img { opacity: .85; }
@@ -130,7 +130,7 @@
 
 /* Телефон */
 @media (max-width: 760px) {
-  .home .container { padding: 0 16px; }
+  .home .container { padding-left: 16px; padding-right: 16px; }
   .hsec { padding-top: 36px; }
   .hhead { margin-bottom: 14px; align-items: baseline; }
   .hh2 { font-size: 20px; }
@@ -169,7 +169,7 @@
   .htag { top: 6px; left: 6px; padding: 2px 6px; }
   .hcard__sw span { width: 10px; height: 10px; }
 
-  #sale.container { padding: 0; }
+  #sale.container { padding-left: 0; padding-right: 0; }
   .hsale { padding: 24px 0 24px 16px; gap: 14px; }
   .hsale__intro { min-width: 0; flex: none; padding-right: 16px; }
   .hsale__label { font-size: 11px; }
@@ -186,7 +186,7 @@
   .hlook__item { padding: 6px; font-size: 11px; gap: 8px; }
   .hlook__item img { width: 32px; height: 40px; }
 
-  .hinsta { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }
+  .hinsta { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 0; }
   .hinsta a { aspect-ratio: 1 / 1; }
 
   .benefits { grid-template-columns: 1fr; gap: 0; text-align: left; font-size: 13px; padding-top: 24px; padding-bottom: 24px; }
