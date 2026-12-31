@@ -36,6 +36,8 @@ function colorsHtml() {
 function sizeChartHtml() {
   const c = p.sizeChart;
   if (!c || !c.rows?.length) return "";
+  // Речі одного розміру (кепки, сумки, шкарпетки One size) без сітки.
+  if (p.variants.length && p.variants.every((v) => /^(one ?size|os|o\/s|uni)$/i.test(String(v.size).trim()))) return "";
   const head = `<tr>${c.head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr>`;
   const rows = c.rows.map((r) => `<tr>${c.head.map((_, i) => `<td>${esc(r[i] || "")}</td>`).join("")}</tr>`).join("");
   return `<details><summary>${esc(t("product.sizeChart"))}</summary><div class="size-chart"><table>${head}${rows}</table></div>${c.note ? `<p>${esc(c.note)}</p>` : ""}</details>`;
