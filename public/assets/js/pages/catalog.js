@@ -77,7 +77,7 @@ function checkboxList(name, items, selected) {
 }
 
 function renderFilters(s) {
-  const base = s.category ? products.filter((p) => p.category === s.category) : products;
+  const base = products.filter((p) => (!s.category || p.category === s.category) && (s.set !== "shapewear" || isShapewear(p)));
   const brands = brandsOf(base);
   const types = typesOf(base);
   const sizes = sizesOf(base);
