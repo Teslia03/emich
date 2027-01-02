@@ -577,3 +577,8 @@ export function parseHome(csvText) {
   }
   return out;
 }
+
+// Розділ «Утяжка» (за його списком, 2 січня): уся колекція Skims Seamless Sculpt
+// (разом із High-Waisted Above the Knee Short) і боді Skims Body Unlined Plunge Thong.
+export const SHAPEWEAR = /seamless sculpt|unlined plunge thong|high[- ]waisted above the knee short/i;
+export const isShapewear = (p) => SHAPEWEAR.test(`${p.name?.uk || ""} ${p.name?.ru || ""} ${p.model || ""}`);

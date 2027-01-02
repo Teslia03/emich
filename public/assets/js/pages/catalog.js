@@ -1,4 +1,4 @@
-import { splitLength } from "../catalog-core.js";
+import { splitLength, isShapewear } from "../catalog-core.js";
 import { CONFIG, t, tr, esc, $, $all, loadProducts, cardHtml, brandsOf, typesOf, sizesOf, categoryName } from "../app.js";
 
 const PAGE_SIZE = 24;
@@ -10,6 +10,7 @@ function readState() {
   const list = (k) => (q.get(k) || "").split(",").filter(Boolean);
   return {
     category: q.get("category") || "",
+    set: q.get("set") || "",
     brand: list("brand"),
     type: list("type"),
     size: list("size"),
@@ -25,6 +26,7 @@ function readState() {
 function writeState(s) {
   const q = new URLSearchParams();
   if (s.category) q.set("category", s.category);
+  if (s.set) q.set("set", s.set);
   if (s.brand.length) q.set("brand", s.brand.join(","));
   if (s.type.length) q.set("type", s.type.join(","));
   if (s.size.length) q.set("size", s.size.join(","));
@@ -42,6 +44,7 @@ function filterProducts(s) {
   const words = s.q.toLowerCase().split(/\s+/).filter(Boolean);
   let list = products.filter((p) => {
     if (s.category && p.category !== s.category) return false;
+    if (s.set === "shapewear" && !isShapewear(p)) return false;
     if (s.brand.length && !s.brand.includes(p.brandSlug)) return false;
     if (s.type.length && !s.type.includes(p.typeSlug)) return false;
     if (s.size.length && !p.variants.some((v) => v.availability !== "out" && s.size.includes(splitLength(v.size).base))) return false;
@@ -121,6 +124,7 @@ function title(s) {
     const b = products.find((p) => p.brandSlug === s.brand[0]);
     if (b) return b.brand;
   }
+  if (s.set === "shapewear") return t("cat.shapewear");
   if (s.category) return categoryName(s.category);
   if (s.sale) return t("nav.sale");
   if (s.isNew) return t("nav.new");
@@ -173,7 +177,7 @@ function bindFilters() {
   f.addEventListener("click", (e) => {
     if (e.target.id === "reset") {
       const s = readState();
-      writeState({ category: "", brand: [], type: [], size: [], q: s.q, isNew: false, sale: false, inStock: false, sort: s.sort });
+      writeState({ category: "", set: s.set, brand: [], type: [], size: [], q: s.q, isNew: false, sale: false, inStock: false, sort: s.sort });
       renderFilters(readState());
       render();
     }

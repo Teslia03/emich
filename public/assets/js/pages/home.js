@@ -1,7 +1,7 @@
 // Головна сторінка: сторіс, слайдер, бренди, категорії, Bestsellers, Розпродаж, Як носять, Новинки, Instagram.
 // Блоки без даних (немає бестселерів, речей на розпродажі) приховуються.
 import { CONFIG, t, tr, esc, $, $all, loadProducts, brandsOf, money, productUrl, PLACEHOLDER } from "../app.js";
-import { slugify, colorSwatch, colorSiblings } from "../catalog-core.js";
+import { slugify, colorSwatch, colorSiblings, SHAPEWEAR } from "../catalog-core.js";
 
 // Вміст із вкладки «Головна» таблиці (слайди, сторіс, образи, Instagram). Без неї — запасні варіанти.
 const fetchHome = () =>
@@ -135,7 +135,6 @@ if (slides.length) {
 $("#brand-strip").innerHTML = `<div class="brand-strip__row">${brands.map((b) => `<a href="/catalog?brand=${esc(b.slug)}">${esc(b.name)}</a>`).join("")}</div>`;
 
 /* ---------- Категорії (9 плиток) ---------- */
-const SHAPEWEAR = /seamless sculpt|skims body/i;
 const CAT_TILES = [
   { key: "cat.jackets", types: ["Куртки"] },
   { key: "cat.hoodies", types: ["Кофти"] },
@@ -143,7 +142,7 @@ const CAT_TILES = [
   { key: "cat.leggings", types: ["Легінси"] },
   { key: "cat.tops", types: ["Футболки й топи", "Бра"] },
   { key: "cat.bodysuits", types: ["Боді"], not: SHAPEWEAR },
-  { key: "cat.shapewear", q: "seamless sculpt", match: SHAPEWEAR },
+  { key: "cat.shapewear", set: "shapewear", match: SHAPEWEAR },
   { key: "cat.shoes", category: "shoes" },
   { key: "cat.accessories", category: "accessories" },
 ];
@@ -156,7 +155,7 @@ const tileProducts = (c) =>
     return c.types.map(slugify).includes(p.typeSlug);
   });
 const tileHref = (c) =>
-  c.category ? `/catalog?category=${c.category}` : c.q ? `/catalog?q=${encodeURIComponent(c.q)}` : `/catalog?category=clothing&type=${c.types.map(slugify).join(",")}`;
+  c.category ? `/catalog?category=${c.category}` : c.set ? `/catalog?set=${c.set}` : c.q ? `/catalog?q=${encodeURIComponent(c.q)}` : `/catalog?category=clothing&type=${c.types.map(slugify).join(",")}`;
 const usedModels = new Set();
 const tileImg = (c) => {
   const list = tileProducts(c);

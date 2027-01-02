@@ -274,3 +274,15 @@ test("home tab: slides, stories, looks and instagram from «Головна»", a
   assert.equal(h.instagram.length, 1);
   assert.equal(productIdFrom("/product?id=a-b"), "a-b");
 });
+
+test("shapewear: Seamless Sculpt, Unlined Plunge Thong and the Above the Knee short only", async () => {
+  const { isShapewear } = await import("../public/assets/js/catalog-core.js");
+  const mk = (n) => ({ name: { uk: n, ru: n }, model: n });
+  assert.ok(isShapewear(mk("Seamless Sculpt Brief Bodysuit")));
+  assert.ok(isShapewear(mk("SEAMLESS SCULPT BRIEF BODYSUIT")));
+  assert.ok(isShapewear(mk("Skims Body Unlined Plunge Thong Bodysuit")));
+  assert.ok(isShapewear(mk("High-Waisted Above the Knee Short")));
+  assert.ok(!isShapewear(mk("Fits Everybody Square Neck Bodysuit")));
+  assert.ok(!isShapewear(mk("Softsculpt Legging")));
+  assert.ok(!isShapewear(mk("Freedom Sculpt Bra")));
+});
