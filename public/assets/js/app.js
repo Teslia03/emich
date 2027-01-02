@@ -1,5 +1,5 @@
 // Спільний код для всіх сторінок: мова, шапка, підвал, кошик, завантаження товарів.
-import { buildProducts, findVariant, compareSizes, splitLength, CATEGORIES } from "./catalog-core.js";
+import { buildProducts, findVariant, compareSizes, splitLength, CATEGORIES, isShapewear } from "./catalog-core.js";
 
 export const CONFIG = window.EMICH_CONFIG;
 CONFIG.categories = CATEGORIES;
@@ -100,6 +100,8 @@ export function typesOf(products, category) {
   for (const p of products) {
     if (category && p.category !== category) continue;
     if (p.type && !map.has(p.typeSlug)) map.set(p.typeSlug, p.type);
+    // «Утяжка» не окремий тип у таблиці, а добірка за назвою (Seamless Sculpt тощо)
+    if (!map.has("shapewear") && isShapewear(p)) map.set("shapewear", t("cat.shapewear"));
   }
   return Array.from(map, ([slug, name]) => ({ slug, name })).sort((a, b) => a.name.localeCompare(b.name, "uk"));
 }

@@ -46,7 +46,7 @@ function filterProducts(s) {
     if (s.category && p.category !== s.category) return false;
     if (s.set === "shapewear" && !isShapewear(p)) return false;
     if (s.brand.length && !s.brand.includes(p.brandSlug)) return false;
-    if (s.type.length && !s.type.includes(p.typeSlug)) return false;
+    if (s.type.length && !s.type.includes(p.typeSlug) && !(s.type.includes("shapewear") && isShapewear(p))) return false;
     if (s.size.length && !p.variants.some((v) => v.availability !== "out" && s.size.includes(splitLength(v.size).base))) return false;
     if (s.isNew && !p.isNew) return false;
     if (s.sale && !p.sale) return false;
@@ -79,7 +79,7 @@ function checkboxList(name, items, selected) {
 function renderFilters(s) {
   const base = products.filter((p) => (!s.category || p.category === s.category) && (s.set !== "shapewear" || isShapewear(p)));
   const brands = brandsOf(base);
-  const types = typesOf(base);
+  const types = typesOf(base).filter((x) => !(s.set === "shapewear" && x.slug === "shapewear"));
   const sizes = sizesOf(base);
   $("#filters").innerHTML = `
     <div class="filters__head" style="display:flex;justify-content:space-between;align-items:center">
@@ -124,7 +124,7 @@ function title(s) {
     const b = products.find((p) => p.brandSlug === s.brand[0]);
     if (b) return b.brand;
   }
-  if (s.set === "shapewear") return t("cat.shapewear");
+  if (s.set === "shapewear" || (s.type.length === 1 && s.type[0] === "shapewear")) return t("cat.shapewear");
   if (s.category) return categoryName(s.category);
   if (s.sale) return t("nav.sale");
   if (s.isNew) return t("nav.new");
